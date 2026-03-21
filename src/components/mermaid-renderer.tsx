@@ -661,7 +661,7 @@ export function MermaidRenderer({
     if (!code) return;
 
     try {
-      const cleanCode = sanitizeMermaidCode(code);
+      let cleanCode = sanitizeMermaidCode(code);
 
       if (!cleanCode) {
         setSvgContent("");
@@ -669,8 +669,31 @@ export function MermaidRenderer({
         return;
       }
 
-      const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const { svg } = await mermaid.render(uniqueId, cleanCode);
+      // 尝试渲染
+      let svg: string;
+      try {
+        const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const result = await mermaid.render(uniqueId, cleanCode);
+        svg = result.svg;
+      } catch (renderError) {
+        // 第一次渲染失败，尝试更激进的清理
+        console.warn("First render attempt failed, trying aggressive cleanup...");
+        
+        // 更激进的清理：移除所有包含逗号的节点文本中的逗号后的内容
+        cleanCode = cleanCode.split("\n").map(line => {
+          // 匹配节点定义：NodeID[text] 或 NodeID[text,...]
+          return line.replace(/(\w+)\[([^\],]+),[^\]]*\]/g, '$1[$2]');
+        }).join("\n");
+        
+        // 再次尝试渲染
+        try {
+          const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          const result = await mermaid.render(uniqueId, cleanCode);
+          svg = result.svg;
+        } catch (secondError) {
+          throw renderError; // 抛出原始错误
+        }
+      }
 
       lastRenderedCodeRef.current = code;
 
@@ -714,7 +737,7 @@ export function MermaidRenderer({
           errorMessage = `第 ${match[1]} 行语法错误`;
         } else if (err.message.includes("Syntax error")) {
           errorMessage = "图表语法错误，请检查节点定义是否完整";
-        } else if (err.message.length < 100) {
+        } else if (err.message.length < 100 && err.message.length > 0) {
           errorMessage = err.message;
         }
       }
