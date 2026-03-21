@@ -81,18 +81,23 @@ const FLOWCHART_PROMPT = `你是一位资深系统架构师，精通使用 Merma
 
 ${SYNTAX_RULES}
 
-【架构图设计原则】
+【架构图设计原则 - 重要！】
 
-1. 层次分明 - 使用 subgraph 组织架构层次：
-   - 客户端层：Web、App、小程序
-   - 接入层：CDN、负载均衡、API网关
-   - 服务层：微服务、业务逻辑
-   - 数据层：数据库、缓存、消息队列
-   - 外部服务：第三方API、支付等
+1. 层次分明 - 使用 subgraph 组织架构层次，从上到下排列：
+   - 客户端层（最上层）
+   - 接入层（第二层）
+   - 服务层（中间层）
+   - 数据层（倒数第二层）
+   - 外部服务（最下层）
 
-2. 组件丰富 - 复杂系统应包含15-25个组件
+2. 组件数量控制 - 不要超过15个核心组件，避免布局混乱
 
-3. 样式区分 - 使用 classDef 定义专业配色：
+3. 连接线控制 - 减少交叉连接：
+   - 同层组件之间尽量不要直接连接
+   - 采用"逐层传递"的方式，上层只连接下一层
+   - 避免跨多层直接连接
+
+4. 样式区分 - 使用 classDef 定义专业配色：
    classDef client fill:#e3f2fd,stroke:#1565c0,strokeWidth:2
    classDef gateway fill:#fff3e0,stroke:#ef6c00,strokeWidth:2
    classDef service fill:#e8f5e9,stroke:#2e7d32,strokeWidth:2
@@ -100,9 +105,7 @@ ${SYNTAX_RULES}
    classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2
    classDef external fill:#eceff1,stroke:#546e7a,strokeWidth:2
 
-4. 连接清晰 - 标注连接含义：
-   A -->|HTTP请求| B
-   B -->|异步消息| C
+5. 连接简洁 - 只在必要时标注连接含义，避免过度标注
 
 【节点形状使用】
 - [矩形]：普通服务/组件
@@ -741,21 +744,27 @@ export async function POST(request: NextRequest) {
           );
 
           let mermaidCode = "";
+          let isControllerClosed = false;
 
           const diagramStream = client.stream(diagramMessages, {
             temperature: 0.3,
           });
 
-          for await (const chunk of diagramStream) {
-            if (chunk.content) {
-              const content = chunk.content.toString();
-              mermaidCode += content;
-              controller.enqueue(
-                encoder.encode(
-                  `data: ${JSON.stringify({ stage: "diagram", content })}\n\n`
-                )
-              );
+          try {
+            for await (const chunk of diagramStream) {
+              if (chunk.content && !isControllerClosed) {
+                const content = chunk.content.toString();
+                mermaidCode += content;
+                controller.enqueue(
+                  encoder.encode(
+                    `data: ${JSON.stringify({ stage: "diagram", content })}\n\n`
+                  )
+                );
+              }
             }
+          } catch (streamError) {
+            console.error("Stream error:", streamError);
+            isControllerClosed = true;
           }
 
           // 输出 LLM 原始返回的代码，用于诊断
@@ -765,65 +774,82 @@ export async function POST(request: NextRequest) {
           console.log("First 500 chars:", mermaidCode.substring(0, 500));
           console.log("======================");
 
-          // 发送图表完成信号
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ stage: "diagram", status: "complete", mermaidCode })}\n\n`
-            )
-          );
+          // 发送图表完成信号（仅在控制器未关闭时）
+          if (!isControllerClosed) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ stage: "diagram", status: "complete", mermaidCode })}\n\n`
+              )
+            );
+          }
 
           // 第二步：生成实现建议
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ stage: "recommendation", status: "start" })}\n\n`
-            )
-          );
+          if (!isControllerClosed) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ stage: "recommendation", status: "start" })}\n\n`
+              )
+            );
 
-          const recommendationMessages = [
-            { role: "system" as const, content: RECOMMENDATION_PROMPT },
-            {
-              role: "user" as const,
-              content: `用户需求：${userInput}\n\n生成的图表代码：\n${mermaidCode}\n\n请提供详细的实现建议。`,
-            },
-          ];
+            const recommendationMessages = [
+              { role: "system" as const, content: RECOMMENDATION_PROMPT },
+              {
+                role: "user" as const,
+                content: `用户需求：${userInput}\n\n生成的图表代码：\n${mermaidCode}\n\n请提供详细的实现建议。`,
+              },
+            ];
 
-          let recommendationContent = "";
+            let recommendationContent = "";
 
-          const recommendationStream = client.stream(recommendationMessages, {
-            temperature: 0.5,
-          });
+            try {
+              const recommendationStream = client.stream(recommendationMessages, {
+                temperature: 0.5,
+              });
 
-          for await (const chunk of recommendationStream) {
-            if (chunk.content) {
-              const content = chunk.content.toString();
-              recommendationContent += content;
+              for await (const chunk of recommendationStream) {
+                if (chunk.content && !isControllerClosed) {
+                  const content = chunk.content.toString();
+                  recommendationContent += content;
+                  controller.enqueue(
+                    encoder.encode(
+                      `data: ${JSON.stringify({ stage: "recommendation", content })}\n\n`
+                    )
+                  );
+                }
+              }
+            } catch (streamError) {
+              console.error("Recommendation stream error:", streamError);
+              isControllerClosed = true;
+            }
+
+            // 发送完成信号
+            if (!isControllerClosed) {
               controller.enqueue(
                 encoder.encode(
-                  `data: ${JSON.stringify({ stage: "recommendation", content })}\n\n`
+                  `data: ${JSON.stringify({
+                    stage: "complete",
+                    recommendation: recommendationContent,
+                  })}\n\n`
                 )
               );
             }
+
+            if (!isControllerClosed) {
+              controller.close();
+            }
           }
-
-          // 发送完成信号
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({
-                stage: "complete",
-                recommendation: recommendationContent,
-              })}\n\n`
-            )
-          );
-
-          controller.close();
         } catch (error) {
           console.error("Stream error:", error);
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ error: "生成过程中出现错误" })}\n\n`
-            )
-          );
-          controller.close();
+          try {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ error: "生成过程中出现错误" })}\n\n`
+              )
+            );
+            controller.close();
+          } catch (closeError) {
+            console.error("Controller already closed:", closeError);
+          }
         }
       },
     });

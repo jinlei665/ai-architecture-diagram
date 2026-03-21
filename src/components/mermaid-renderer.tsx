@@ -812,22 +812,25 @@ export function MermaidRenderer({
         clusterBorder: "#475569",
         titleColor: "#e2e8f0",
         edgeLabelBackground: "#1e293b",
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        fontSize: "14px",
+        nodeTextColor: "#e2e8f0",
       },
       flowchart: {
         useMaxWidth: true,
         htmlLabels: true,
         curve: "basis",
-        padding: 20,
-        nodeSpacing: 50,
-        rankSpacing: 80,
-        diagramPadding: 20,
+        padding: 25,
+        nodeSpacing: 60,
+        rankSpacing: 100,
+        diagramPadding: 30,
+        defaultRenderer: "dagre-wrapper", // 使用 dagre-wrapper 布局引擎，更好的层次布局
       },
       sequence: {
         useMaxWidth: true,
         diagramMarginX: 50,
         diagramMarginY: 10,
-        actorMargin: 60,
+        actorMargin: 70,
         width: 180,
         height: 65,
         boxMargin: 10,
@@ -844,6 +847,7 @@ export function MermaidRenderer({
       },
       securityLevel: "loose",
       logLevel: "error",
+      deterministicIds: true, // 确定性 ID，避免每次渲染不同
     });
   }, []);
 

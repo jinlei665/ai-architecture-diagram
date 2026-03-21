@@ -103,17 +103,70 @@ export function ExportButton({
         
         // 添加必要的命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+        
+        // 移除所有可能导致安全问题的属性
+        clonedSvg.removeAttribute("xmlns:xlink");
+        
+        // 移除所有 <use> 元素（它们引用外部资源）
+        clonedSvg.querySelectorAll("use").forEach(el => el.remove());
+        
+        // 移除所有 <style> 元素中的 @import 和 url() 引用
+        clonedSvg.querySelectorAll("style").forEach(el => {
+          let css = el.textContent || "";
+          // 移除 @import 语句
+          css = css.replace(/@import[^;]+;/g, "");
+          // 移除 url() 引用
+          css = css.replace(/url\([^)]+\)/g, "none");
+          el.textContent = css;
+        });
+        
+        // 移除所有 xlink:href 属性
+        clonedSvg.querySelectorAll("[xlink\\:href]").forEach(el => {
+          el.removeAttribute("xlink:href");
+        });
+        clonedSvg.querySelectorAll("[href]").forEach(el => {
+          if (el.getAttribute("href")?.startsWith("#")) {
+            el.removeAttribute("href");
+          }
+        });
         
         // 添加内联样式，确保 SVG 独立可用
         const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
         style.textContent = `
-          .node rect, .node circle, .node ellipse, .node polygon, .node path { fill: #1e293b; stroke: #8b5cf6; stroke-width: 2px; }
-          .nodeLabel, .label { color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; }
-          .edgePath .path { stroke: #64748b; stroke-width: 2px; }
-          .cluster rect { fill: #0f172a; stroke: #475569; stroke-width: 1px; }
-          .cluster-label { color: #e2e8f0; }
-          text { fill: #e2e8f0; }
+          .node rect, .node circle, .node ellipse, .node polygon, .node path { 
+            fill: #1e293b; 
+            stroke: #8b5cf6; 
+            stroke-width: 2px; 
+          }
+          .nodeLabel, .label { 
+            fill: #e2e8f0; 
+            font-family: system-ui, -apple-system, sans-serif; 
+            font-size: 14px;
+          }
+          .edgePath .path { 
+            stroke: #64748b; 
+            stroke-width: 2px; 
+          }
+          .edgeLabel {
+            fill: #94a3b8;
+            font-size: 12px;
+          }
+          .cluster rect { 
+            fill: #0f172a; 
+            stroke: #475569; 
+            stroke-width: 1px; 
+          }
+          .cluster-label { 
+            fill: #e2e8f0; 
+            font-size: 14px;
+            font-weight: 600;
+          }
+          .label text, text { 
+            fill: #e2e8f0; 
+          }
+          .arrowheadPath {
+            fill: #64748b;
+          }
         `;
         clonedSvg.insertBefore(style, clonedSvg.firstChild);
         
@@ -124,13 +177,13 @@ export function ExportButton({
         background.setAttribute("fill", "#0a0a0f");
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
-        // 序列化为字符串
+        // 序列化为字符串，使用 XMLSerializer
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
-        const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
         
-        downloadFile(url, `${filename}.svg`);
-        URL.revokeObjectURL(url);
+        // 使用 data URL 而不是 blob URL，避免安全限制
+        const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
+        
+        downloadFile(dataUrl, `${filename}.svg`);
       } else {
         throw new Error("SVG element not found");
       }
