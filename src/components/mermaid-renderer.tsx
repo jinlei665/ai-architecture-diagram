@@ -231,6 +231,7 @@ function sanitizeMermaidCode(code: string): string {
   
   // 移除 markdown 标题和其他格式
   const originalLines = cleanCode.split("\n");
+  console.log("After split into lines, line count:", originalLines.length);
   const cleanLines: string[] = [];
   let inDiagram = false;
   let detectedDiagramType: string | null = null;
@@ -254,8 +255,11 @@ function sanitizeMermaidCode(code: string): string {
   
   console.log("Detected diagram type:", detectedDiagramType);
   
+  let linesProcessed = 0;
+  let linesAdded = 0;
   for (const line of originalLines) {
     const trimmedLine = line.trim();
+    linesProcessed++;
     
     // 检测图表类型开始
     if (DIAGRAM_KEYWORDS.some(keyword => 
@@ -263,10 +267,12 @@ function sanitizeMermaidCode(code: string): string {
       trimmedLine.toLowerCase().includes(keyword.toLowerCase() + " ")
     )) {
       inDiagram = true;
+      console.log("inDiagram set to true at line:", linesProcessed, trimmedLine.substring(0, 50));
     }
     
     // 如果在图表内，保留该行
     if (inDiagram) {
+      linesAdded++;
       // 跳过纯 Markdown 格式的行
       if (trimmedLine.startsWith("#") && !trimmedLine.includes("classDef")) {
         continue;
@@ -348,7 +354,10 @@ function sanitizeMermaidCode(code: string): string {
     }
   }
   
+  console.log("Lines processed:", linesProcessed, "Lines added to cleanLines:", linesAdded, "cleanLines length:", cleanLines.length);
+  
   cleanCode = cleanLines.join("\n").trim();
+  console.log("After cleanLines.join, newline count:", (cleanCode.match(/\n/g) || []).length);
   
   // 移除 HTML 标签
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
@@ -871,8 +880,13 @@ export function MermaidRenderer({
         return;
       }
 
-      // 输出清理后的代码用于调试
-      console.log("Cleaned Mermaid code:", cleanCode.substring(0, 500) + (cleanCode.length > 500 ? "..." : ""));
+      // 输出清理后的代码用于调试 - 显式显示换行符
+      console.log("=== renderDiagram: Code to render ===");
+      console.log("Length:", cleanCode.length);
+      console.log("Newline count:", (cleanCode.match(/\n/g) || []).length);
+      console.log("First 500 chars with visible newlines:\n", 
+        cleanCode.substring(0, 500).replace(/\n/g, '⏎\n'));
+      console.log("=====================================");
 
       // 尝试渲染
       let svg: string;
