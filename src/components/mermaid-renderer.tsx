@@ -149,6 +149,51 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
+  // 修复时序图 participant 语法问题
+  if (cleanCode.toLowerCase().includes("sequencediagram")) {
+    const seqLines = cleanCode.split("\n");
+    const fixedLines: string[] = [];
+    
+    for (let i = 0; i < seqLines.length; i++) {
+      let line = seqLines[i];
+      const trimmed = line.trim();
+      
+      // 检测 participant 语句
+      if (trimmed.startsWith("participant ")) {
+        // 检查是否是 "participant 中文" 格式（没有 as）
+        // 或者 "participant 中文 as xxx" 格式（顺序错误）
+        const participantMatch = trimmed.match(/^participant\s+(.+)$/);
+        if (participantMatch) {
+          const rest = participantMatch[1];
+          
+          // 如果包含 "as"，检查格式是否正确
+          if (rest.includes(" as ")) {
+            // 检查是否是 "participant 中文 as 英文" 的错误格式
+            const parts = rest.split(" as ");
+            if (parts.length === 2) {
+              const first = parts[0].trim();
+              const second = parts[1].trim();
+              
+              // 如果第一部分包含中文，说明格式错误
+              if (/[\u4e00-\u9fa5]/.test(first) && !/[\u4e00-\u9fa5]/.test(second)) {
+                // 修正为：英文ID as 中文名
+                line = `  participant ${second} as ${first}`;
+              }
+            }
+          } else if (!rest.includes(" as ") && /[\u4e00-\u9fa5]/.test(rest)) {
+            // "participant 中文" 没有别名，生成一个英文ID
+            const id = `P${fixedLines.length}`;
+            line = `  participant ${id} as ${rest}`;
+          }
+        }
+      }
+      
+      fixedLines.push(line);
+    }
+    
+    cleanCode = fixedLines.join("\n");
+  }
+  
   // 修复 ER 图中的双重约束问题（如 "string id PK FK" -> "string id PK"）
   // Mermaid ER 图每个字段只能有一个约束
   cleanCode = cleanCode.replace(

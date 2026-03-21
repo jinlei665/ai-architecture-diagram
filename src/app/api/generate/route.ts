@@ -241,16 +241,39 @@ const SEQUENCE_PROMPT = `你是一位资深系统分析师，精通使用 Mermai
 
 ${SYNTAX_RULES}
 
-【时序图设计原则】
+【时序图语法规则 - 特别重要】
 
-1. 参与者定义清晰
-2. 消息类型区分：
-   - ->> 同步请求（实线箭头）
-   - -->> 异步响应（虚线箭头）
-   - --x 失败/异常（叉号）
-3. 使用 alt/else/end 处理分支
-4. 使用 loop/end 处理循环
-5. 使用 note 添加注释
+1. 参与者定义格式（必须遵循）：
+   participant ID as 显示名称
+   - ID：只用英文字母，如 U、C、G、O
+   - 显示名称：可以中文
+   
+   正确示例：
+   participant U as 用户
+   participant C as 客户端
+   participant O as 订单服务
+   
+   错误示例：
+   participant 用户（直接用中文作为ID）
+   participant 用户 as User（顺序错误）
+
+2. 参与者定义必须分行写，每行一个：
+   sequenceDiagram
+     participant U as 用户
+     participant C as 客户端
+     participant O as 订单服务
+
+3. 消息类型：
+   - A->>B 同步请求
+   - A-->>B 异步响应
+   - A--xB 失败/异常
+
+4. 分支结构：
+   alt 条件1
+     ...
+   else 条件2
+     ...
+   end
 
 【完整示例 - 订单支付流程】
 sequenceDiagram
@@ -260,7 +283,6 @@ sequenceDiagram
   participant G as API网关
   participant O as 订单服务
   participant P as 支付服务
-  participant R as 风控服务
   participant W as 微信支付
   participant M as 消息队列
   participant N as 通知服务
@@ -268,30 +290,27 @@ sequenceDiagram
   U->>C: 选择商品下单
   C->>G: POST /orders
   G->>O: 创建订单请求
-  O->>R: 风控校验
+  O->>P: 发起支付
+  P->>W: 调用微信支付
+  W-->>P: 返回支付参数
+  P-->>O: 支付参数
+  O-->>G: 返回支付信息
+  G-->>C: 唤起支付
   
-  alt 风控通过
-    R-->>O: 校验通过
-    O->>P: 发起支付
-    P->>W: 调用微信支付
-    W-->>P: 返回支付参数
-    P-->>O: 支付参数
-    O-->>G: 返回支付信息
-    G-->>C: 唤起支付
-    C->>U: 展示支付页面
-    
+  alt 支付成功
     U->>C: 完成支付
     C->>W: 确认支付
     W->>P: 支付回调
     P->>O: 更新订单状态
     O->>M: 发送订单消息
     M->>N: 消费消息
-    N->>U: 发送支付成功通知
-  else 风控拒绝
-    R-->>O: 校验失败
-    O-->>G: 订单创建失败
-    G-->>C: 风控拦截
-    C->>U: 提示风险
+    N->>U: 发送成功通知
+  else 支付失败
+    W-->>P: 支付失败
+    P-->>O: 更新失败状态
+    O-->>G: 返回失败
+    G-->>C: 支付失败
+    C->>U: 提示重试
   end
 
   Note over O,M: 异步处理库存扣减
