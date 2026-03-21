@@ -202,28 +202,32 @@ function sanitizeMermaidCode(code: string): string {
     // 修复可能的多余换行
     cleanCode = cleanCode.replace(/\n{3,}/g, '\n\n');
     
-    // 添加适当的缩进
-    const lines = cleanCode.split('\n');
-    const indentedLines = lines.map((line, index) => {
-      const trimmed = line.trim();
-      // 空行保持
-      if (!trimmed) return '';
-      // 图表类型声明不缩进
-      if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
-        return trimmed;
-      }
-      // end 不缩进
-      if (trimmed === 'end') {
-        return trimmed;
-      }
-      // 其他行缩进 2 空格
-      return '  ' + trimmed;
-    });
-    cleanCode = indentedLines.join('\n').trim();
-    
     console.log("After adding line breaks, line count:", cleanCode.split('\n').length);
     console.log("After processing, first 300 chars:", cleanCode.substring(0, 300));
   }
+  
+  // ===== 关键修复：始终确保代码有正确的缩进 =====
+  // Mermaid 要求 classDef、subgraph 等语句必须有缩进
+  console.log("Checking and fixing indentation...");
+  const codeLines = cleanCode.split('\n');
+  const indentedLines = codeLines.map((line, index) => {
+    const trimmed = line.trim();
+    // 空行保持
+    if (!trimmed) return '';
+    // 图表类型声明不缩进
+    if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
+      return trimmed;
+    }
+    // end 不缩进
+    if (trimmed === 'end') {
+      return trimmed;
+    }
+    // 其他行缩进 2 空格
+    return '  ' + trimmed;
+  });
+  cleanCode = indentedLines.join('\n').trim();
+  
+  console.log("After indentation fix, first 300 chars:", cleanCode.substring(0, 300));
   
   // 输出处理后的代码预览（显示换行符）
   console.log("Processed code first 500 chars with visible newlines:", 
