@@ -114,6 +114,25 @@ function sanitizeMermaidCode(code: string): string {
   const lines = cleanCode.split("\n");
   const cleanLines: string[] = [];
   let inDiagram = false;
+  let detectedDiagramType: string | null = null;
+  
+  // 首先检测图表类型
+  for (const line of lines) {
+    const trimmedLine = line.trim().toLowerCase();
+    if (DIAGRAM_KEYWORDS.some(keyword => 
+      trimmedLine.startsWith(keyword.toLowerCase()) ||
+      trimmedLine.includes(keyword.toLowerCase() + " ")
+    )) {
+      // 提取图表类型
+      for (const keyword of DIAGRAM_KEYWORDS) {
+        if (trimmedLine.includes(keyword.toLowerCase())) {
+          detectedDiagramType = keyword.toLowerCase();
+          break;
+        }
+      }
+      break;
+    }
+  }
   
   for (const line of lines) {
     const trimmedLine = line.trim();
@@ -139,6 +158,26 @@ function sanitizeMermaidCode(code: string): string {
       if (trimmedLine.startsWith("1.") || trimmedLine.startsWith("- ")) {
         continue;
       }
+      
+      // 根据图表类型过滤不兼容的语法
+      if (detectedDiagramType) {
+        // 流程图/架构图：跳过状态图语法
+        if ((detectedDiagramType === 'flowchart' || detectedDiagramType === 'graph') && 
+            trimmedLine.startsWith('[*]')) {
+          continue;
+        }
+        // 状态图：跳过流程图语法
+        if (detectedDiagramType === 'statediagram' && 
+            (trimmedLine.startsWith('subgraph') || trimmedLine.startsWith('classDef') || trimmedLine.startsWith('class '))) {
+          continue;
+        }
+        // 时序图：跳过流程图连接符
+        if (detectedDiagramType === 'sequencediagram' && 
+            /^\w+\s*-->/.test(trimmedLine) && !trimmedLine.includes('->>')) {
+          continue;
+        }
+      }
+      
       cleanLines.push(line);
     }
   }

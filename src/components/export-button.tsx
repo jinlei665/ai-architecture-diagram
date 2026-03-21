@@ -124,24 +124,40 @@ export function ExportButton({
     }
   };
 
-  const exportAsHTML = () => {
-    // HTML 转义函数
-    const escapeHtml = (text: string) => {
-      return text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    };
+  const exportAsHTML = async () => {
+    if (!containerRef.current) return;
 
-    const htmlContent = `<!DOCTYPE html>
+    setExporting("html");
+    try {
+      // 获取已渲染的 SVG
+      const svgElement = containerRef.current.querySelector(".mermaid-container svg");
+      
+      if (svgElement) {
+        const clonedSvg = svgElement.cloneNode(true) as SVGElement;
+        
+        // 获取实际尺寸
+        const bbox = svgElement.getBoundingClientRect();
+        const width = Math.ceil(bbox.width);
+        const height = Math.ceil(bbox.height);
+        
+        // 设置明确的尺寸
+        clonedSvg.setAttribute("width", String(width));
+        clonedSvg.setAttribute("height", String(height));
+        clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        
+        // 添加命名空间
+        clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+        
+        // 序列化 SVG
+        const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        
+        const htmlContent = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${filename}</title>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -150,71 +166,60 @@ export function ExportButton({
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      background: #f8fafc;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
       padding: 20px;
     }
     .container {
       background: white;
       padding: 2rem;
       border-radius: 1rem;
-      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -1px rgb(0 0 0 / 0.06);
       max-width: 100%;
       overflow: auto;
     }
-    .mermaid-wrapper {
-      display: flex;
-      justify-content: center;
+    .diagram-title {
+      text-align: center;
+      color: #1e293b;
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid #e2e8f0;
     }
-    .mermaid {
+    .svg-container {
       display: flex;
       justify-content: center;
+      align-items: center;
+    }
+    svg {
+      max-width: 100%;
+      height: auto;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="mermaid-wrapper">
-      <pre class="mermaid">
-${mermaidCode}
-      </pre>
+    <h1 class="diagram-title">${filename}</h1>
+    <div class="svg-container">
+      ${svgString}
     </div>
   </div>
-  <script>
-    mermaid.initialize({ 
-      startOnLoad: true, 
-      theme: 'base',
-      securityLevel: 'loose',
-      themeVariables: {
-        primaryColor: '#3b82f6',
-        primaryTextColor: '#1e293b',
-        primaryBorderColor: '#2563eb',
-        lineColor: '#64748b',
-        secondaryColor: '#f1f5f9',
-        tertiaryColor: '#e2e8f0',
-        fontFamily: 'system-ui, -apple-system, sans-serif'
-      },
-      flowchart: {
-        useMaxWidth: true,
-        htmlLabels: true,
-        curve: 'basis'
-      },
-      sequence: {
-        useMaxWidth: true,
-        diagramMarginX: 50,
-        diagramMarginY: 10,
-        actorMargin: 50,
-        width: 150,
-        height: 65
-      }
-    });
-  </script>
 </body>
 </html>`;
 
-    const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    downloadFile(url, `${filename}.html`);
-    URL.revokeObjectURL(url);
+        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        downloadFile(url, `${filename}.html`);
+        URL.revokeObjectURL(url);
+      } else {
+        throw new Error("SVG element not found");
+      }
+    } catch (error) {
+      console.error("Export HTML failed:", error);
+      alert("导出 HTML 失败，请尝试其他格式");
+    } finally {
+      setExporting(null);
+    }
   };
 
   const exportAsMarkdown = () => {

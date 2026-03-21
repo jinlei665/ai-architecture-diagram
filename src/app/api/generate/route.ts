@@ -56,6 +56,12 @@ const SYNTAX_RULES = `
 - 只输出纯Mermaid代码
 - 不要包裹在 \`\`\`mermaid \`\`\` 中
 - 代码结束后立即停止，不要添加任何说明
+
+【图表类型专属语法 - 不要混用】
+- flowchart/graph: 使用 subgraph, classDef, --> 连接
+- sequenceDiagram: 使用 participant, ->> -->> 消息, alt/loop
+- stateDiagram-v2: 使用 [*] 状态, --> 转换
+- erDiagram: 使用实体定义, 关系符号 ||--|{
 `;
 
 // 流程图/架构图专用提示词
