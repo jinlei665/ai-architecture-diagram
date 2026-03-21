@@ -515,45 +515,66 @@ const STATE_PROMPT = `你是一位资深系统分析师，精通使用 Mermaid �
 
 ${SYNTAX_RULES}
 
+【状态图语法规则 - 特别重要】
+
+1. 状态转换语法：
+   StateA --> StateB : 转换事件
+   
+   注意：冒号后面必须有内容，或者不要写冒号
+   正确：Pending --> [*]
+   正确：Pending --> [*] : 订单取消
+   错误：Pending --> [*] : （冒号后无内容）
+
+2. 开始和结束状态：[*]
+   [*] --> FirstState : 开始
+   LastState --> [*] : 结束
+
+3. 转换标签可以省略：
+   StateA --> StateB
+
+4. 注释语法：
+   note right of StateName : 注释内容
+   note left of StateName : 注释内容
+
 【状态图设计原则】
 
 1. 使用 [*] 表示开始和结束状态
 2. 定义完整的状态集
-3. 标注转换事件
+3. 标注转换事件（可选）
 4. 处理边界情况（取消、失败、超时）
 5. 使用 note 添加说明
 
 【完整示例 - 订单状态机】
 stateDiagram-v2
-  [*] --> Pending: 创建订单
+  [*] --> Pending
   
-  Pending --> Paid: 支付成功
-  Pending --> Cancelled: 用户取消
-  Pending --> Expired: 超时未支付
+  Pending --> Paid
+  Pending --> Cancelled
+  Pending --> Expired
   
-  Paid --> Preparing: 商家接单
-  Paid --> Refunding: 申请退款
+  Paid --> Preparing
+  Paid --> Refunding
   
-  Preparing --> Shipped: 发货
-  Preparing --> Refunding: 申请退款
+  Preparing --> Shipped
+  Preparing --> Refunding
   
-  Shipped --> Delivered: 确认收货
-  Shipped --> Refunding: 申请退款
+  Shipped --> Delivered
+  Shipped --> Refunding
   
-  Delivered --> Completed: 订单完成
-  Delivered --> Refunding: 售后申请
+  Delivered --> Completed
+  Delivered --> Refunding
   
-  Refunding --> Refunded: 退款成功
-  Refunding --> Delivered: 退款拒绝
+  Refunding --> Refunded
+  Refunding --> Delivered
   
   Completed --> [*]
   Cancelled --> [*]
   Expired --> [*]
   Refunded --> [*]
   
-  note right of Pending: 等待用户支付
-  note right of Refunding: 退款处理中
-  note left of Completed: 订单结束
+  note right of Pending : 等待用户支付
+  note right of Refunding : 退款处理中
+  note left of Completed : 订单结束
 `;
 
 // 思维导图专用提示词

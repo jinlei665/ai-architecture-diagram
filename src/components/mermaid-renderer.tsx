@@ -176,6 +176,17 @@ function sanitizeMermaidCode(code: string): string {
             /^\w+\s*-->/.test(trimmedLine) && !trimmedLine.includes('->>')) {
           continue;
         }
+        // 状态图：处理不完整的转换语法
+        if (detectedDiagramType === 'statediagram') {
+          // 跳过以 `[*]:` 结尾的不完整语句
+          if (/\[\*\]\s*:/.test(trimmedLine)) {
+            continue;
+          }
+          // 跳过以 `--> [*]:` 结尾的不完整语句
+          if (/-->\s*\[\*\]\s*:/.test(trimmedLine)) {
+            continue;
+          }
+        }
       }
       
       cleanLines.push(line);
@@ -187,6 +198,26 @@ function sanitizeMermaidCode(code: string): string {
   // 移除 HTML 标签
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
+  
+  // 状态图专用修复
+  if (cleanCode.toLowerCase().includes("statediagram")) {
+    cleanCode = cleanCode.split("\n").map(line => {
+      const trimmed = line.trim();
+      
+      // 修复不完整的状态转换语法
+      // 例如：State --> [*]: 转换为 State --> [*]
+      if (/-->\s*\[\*\]\s*:/.test(trimmed)) {
+        return line.replace(/\s*:\s*$/, "");
+      }
+      
+      // 删除以 [*]: 结尾但没有内容的行
+      if (/\[\*\]\s*:\s*$/.test(trimmed)) {
+        return "";
+      }
+      
+      return line;
+    }).filter(l => l.trim()).join("\n");
+  }
   
   // 修复时序图 participant 语法问题
   if (cleanCode.toLowerCase().includes("sequencediagram")) {
