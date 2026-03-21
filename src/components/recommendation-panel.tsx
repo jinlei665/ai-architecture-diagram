@@ -11,6 +11,7 @@ import {
   AlertCircle,
   CheckCircle,
   ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 
 interface TechStack {
@@ -53,6 +54,9 @@ interface RecommendationPanelProps {
 
 export function RecommendationPanel({ content }: RecommendationPanelProps) {
   const [data, setData] = useState<RecommendationData | null>(null);
+  const [expandedKeyPoints, setExpandedKeyPoints] = useState<Set<number>>(new Set());
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
+  const [expandedTechs, setExpandedTechs] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     try {
@@ -65,6 +69,42 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
       console.error("Failed to parse recommendation:", e);
     }
   }, [content]);
+
+  const toggleKeyPoint = (index: number) => {
+    setExpandedKeyPoints(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
+  const toggleStep = (index: number) => {
+    setExpandedSteps(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
+  const toggleTech = (index: number) => {
+    setExpandedTechs(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
 
   if (!data) {
     return (
@@ -93,23 +133,49 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
         </p>
       </div>
 
-      {/* Key Points */}
+      {/* Key Points - 可展开 */}
       {data.keyPoints && data.keyPoints.length > 0 && (
         <div className="shrink-0 mb-4">
           <div className="flex items-center gap-2 mb-2 text-amber-400">
             <Zap className="h-4 w-4" />
             <span className="text-sm font-medium">关键要点</span>
           </div>
-          <div className="flex flex-wrap gap-1.5 pl-6">
-            {data.keyPoints.map((point, index) => (
-              <span
-                key={index}
-                className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded bg-white/5 text-slate-300"
-              >
-                <ChevronRight className="h-3 w-3 text-amber-500" />
-                {point}
-              </span>
-            ))}
+          <div className="space-y-1.5 pl-6">
+            {data.keyPoints.map((point, index) => {
+              const isExpanded = expandedKeyPoints.has(index);
+              // 解析要点标题和内容
+              const colonIndex = point.indexOf("：");
+              const hasDetail = colonIndex > -1 && point.length > colonIndex + 2;
+              const title = hasDetail ? point.substring(0, colonIndex) : point;
+              const detail = hasDetail ? point.substring(colonIndex + 1) : "";
+              
+              return (
+                <div key={index} className="rounded-lg bg-white/[0.02] border border-white/5 overflow-hidden">
+                  <button
+                    onClick={() => hasDetail && toggleKeyPoint(index)}
+                    className={`w-full flex items-start gap-2 px-3 py-2 text-left transition-colors ${
+                      hasDetail ? 'hover:bg-white/[0.03]' : ''
+                    }`}
+                  >
+                    {hasDetail ? (
+                      isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+                      )
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0 opacity-50" />
+                    )}
+                    <span className="text-xs text-slate-300">{title}</span>
+                  </button>
+                  {hasDetail && isExpanded && (
+                    <div className="px-3 pb-2 pt-0">
+                      <p className="text-xs text-slate-500 leading-relaxed pl-5">{detail}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -149,34 +215,86 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
 
         <div className="flex-1 min-h-0 overflow-y-auto mt-3">
           <TabsContent value="techStack" className="m-0 space-y-2">
-            {data.techStack?.map((tech, index) => (
-              <div key={index} className="p-3 rounded-lg bg-white/[0.02] border border-white/5">
-                <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-sm font-medium text-white">{tech.name}</h4>
-                  <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-400">
-                    推荐
-                  </Badge>
+            {data.techStack?.map((tech, index) => {
+              const isExpanded = expandedTechs.has(index);
+              return (
+                <div 
+                  key={index} 
+                  className="rounded-lg bg-white/[0.02] border border-white/5 overflow-hidden"
+                >
+                  <button
+                    onClick={() => toggleTech(index)}
+                    className="w-full p-3 text-left hover:bg-white/[0.02] transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {isExpanded ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+                        )}
+                        <h4 className="text-sm font-medium text-white">{tech.name}</h4>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-400">
+                        推荐
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1 ml-5">{tech.purpose}</p>
+                  </button>
+                  {isExpanded && (
+                    <div className="px-3 pb-3 pt-0 ml-5">
+                      <div className="flex items-start gap-2">
+                        <span className="text-xs text-violet-400">推荐理由：</span>
+                        <span className="text-xs text-slate-400 leading-relaxed">{tech.reason}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <p className="text-xs text-slate-500 mt-1">{tech.purpose}</p>
-                <p className="text-xs text-violet-400 mt-1">{tech.reason}</p>
-              </div>
-            ))}
+              );
+            })}
           </TabsContent>
 
           <TabsContent value="steps" className="m-0 space-y-2">
-            {data.implementationSteps?.map((step, index) => (
-              <div key={index} className="flex gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-400 font-bold text-xs">
-                  {step.step}
+            {data.implementationSteps?.map((step, index) => {
+              const isExpanded = expandedSteps.has(index);
+              return (
+                <div 
+                  key={index} 
+                  className="rounded-lg bg-white/[0.02] border border-white/5 overflow-hidden"
+                >
+                  <button
+                    onClick={() => toggleStep(index)}
+                    className="w-full flex gap-3 p-3 text-left hover:bg-white/[0.02] transition-colors"
+                  >
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-400 font-bold text-xs">
+                      {step.step}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {isExpanded ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        )}
+                        <h4 className="text-sm font-medium text-white">{step.title}</h4>
+                      </div>
+                      {!isExpanded && (
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2 ml-5">
+                          {step.description.substring(0, 80)}...
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                  {isExpanded && (
+                    <div className="px-3 pb-3 pt-0 ml-12">
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        {step.description}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="min-w-0">
-                  <h4 className="text-sm font-medium text-white">{step.title}</h4>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    {step.description}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </TabsContent>
 
           <TabsContent value="alternatives" className="m-0 space-y-2">

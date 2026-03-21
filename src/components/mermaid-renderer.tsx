@@ -199,6 +199,74 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
+  // 修复节点ID和文本中的换行符问题
+  // 这是导致 "Expecting 'SPACE'...got 'NEWLINE'" 错误的主要原因
+  // 节点定义如 "MobileApp,MiniProgram,H" 被截断，需要修复
+  cleanCode = cleanCode.split("\n").map((line, index, arr) => {
+    const trimmed = line.trim();
+    
+    // 检测可能是被截断的节点定义（以逗号结尾但没有闭合的括号）
+    // 例如：Client[MobileApp,MiniProgram,H
+    if (/^\w+\[[^\]]*$/.test(trimmed) && !trimmed.endsWith("]")) {
+      // 查找下一行是否有闭合括号
+      if (index + 1 < arr.length) {
+        const nextLine = arr[index + 1].trim();
+        if (nextLine.startsWith("]") || /^\w+\]/.test(nextLine)) {
+          // 合并两行
+          return line + arr[index + 1];
+        }
+      }
+      // 如果没有找到闭合，尝试自动闭合
+      if (trimmed.includes(",")) {
+        // 取逗号前的第一个值作为节点文本
+        const match = trimmed.match(/^(\w+)\[([^,\]]+)/);
+        if (match) {
+          return `${match[1]}[${match[2]}]`;
+        }
+      }
+    }
+    
+    // 检测节点文本中包含未闭合的中括号
+    // 修复：MobileApp,MiniProgram,H 这种被截断的情况
+    const openBrackets = (trimmed.match(/\[/g) || []).length;
+    const closeBrackets = (trimmed.match(/\]/g) || []).length;
+    if (openBrackets > closeBrackets) {
+      // 尝试闭合未闭合的括号
+      const diff = openBrackets - closeBrackets;
+      return line + "]".repeat(diff);
+    }
+    
+    // 检测节点ID中包含非法字符（中文、特殊符号等）
+    // 修复：节点ID应该是纯英文的
+    if (/^\s*\w+\s*\[/.test(line)) {
+      // 提取节点ID部分
+      const nodeMatch = line.match(/^(\s*)(\w+)\s*\[/);
+      if (nodeMatch) {
+        const indent = nodeMatch[1];
+        const nodeId = nodeMatch[2];
+        // 如果节点ID包含非ASCII字符，替换为合法ID
+        if (/[^\x00-\x7F]/.test(nodeId)) {
+          const cleanId = nodeId.replace(/[^\w]/g, "_");
+          return line.replace(nodeId, cleanId);
+        }
+      }
+    }
+    
+    return line;
+  }).join("\n");
+  
+  // 清理重复行（由上面的合并操作可能产生）
+  cleanCode = cleanCode.split("\n").filter((line, index, arr) => {
+    // 如果这行是上一行的后半部分（被合并），跳过
+    if (index > 0) {
+      const prevLine = arr[index - 1];
+      if (prevLine.endsWith(line.trim())) {
+        return false;
+      }
+    }
+    return true;
+  }).join("\n");
+  
   // 状态图专用修复
   if (cleanCode.toLowerCase().includes("statediagram")) {
     cleanCode = cleanCode.split("\n").map(line => {
@@ -403,9 +471,49 @@ export function MermaidRenderer({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [svgContent, setSvgContent] = useState<string>("");
+  const [scale, setScale] = useState(1);
+  const [isDragging, setIsDragging] = useState(false);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const renderTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastRenderedCodeRef = useRef<string>("");
   const isInitializedRef = useRef(false);
+
+  // 缩放控制
+  const handleZoomIn = () => setScale(prev => Math.min(prev + 0.2, 3));
+  const handleZoomOut = () => setScale(prev => Math.max(prev - 0.2, 0.3));
+  const handleResetZoom = () => {
+    setScale(1);
+    setPosition({ x: 0, y: 0 });
+  };
+
+  // 拖拽控制
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (scale > 1) {
+      setIsDragging(true);
+      setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDragging && scale > 1) {
+      setPosition({
+        x: e.clientX - dragStart.x,
+        y: e.clientY - dragStart.y
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  // 滚轮缩放
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setScale(prev => Math.max(0.3, Math.min(3, prev + delta)));
+  };
 
   // 初始化 mermaid
   useEffect(() => {
@@ -611,16 +719,72 @@ export function MermaidRenderer({
 
   // 渲染图表
   return (
-    <div className="mermaid-wrapper flex justify-center">
+    <div className="relative w-full h-full flex flex-col">
+      {/* 缩放控制按钮 */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-black/60 backdrop-blur-sm rounded-lg p-1 border border-white/10">
+        <button
+          onClick={handleZoomOut}
+          className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors"
+          title="缩小"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+          </svg>
+        </button>
+        <span className="text-xs text-slate-400 min-w-[40px] text-center">
+          {Math.round(scale * 100)}%
+        </span>
+        <button
+          onClick={handleZoomIn}
+          className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors"
+          title="放大"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+        <button
+          onClick={handleResetZoom}
+          className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors"
+          title="重置"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+      
+      {/* 图表容器 */}
+      <div 
+        className="flex-1 overflow-hidden"
+        onWheel={handleWheel}
+      >
+        <div
+          ref={containerRef}
+          className={`mermaid-container w-full h-full flex items-center justify-center ${isDragging ? 'cursor-grabbing' : scale > 1 ? 'cursor-grab' : ''}`}
+          style={{
+            transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          dangerouslySetInnerHTML={{ __html: svgContent }}
+        />
+      </div>
+      
       <style jsx global>{`
-        .mermaid-wrapper {
+        .mermaid-container {
           --anim-duration: 0.5s;
           --anim-easing: cubic-bezier(0.22, 1, 0.36, 1);
         }
         
         /* SVG 整体动画 */
-        .mermaid-svg {
+        .mermaid-container svg {
           animation: fadeInScale var(--anim-duration) ease-out forwards;
+          max-width: 100%;
+          height: auto;
         }
         
         @keyframes fadeInScale {
@@ -683,11 +847,6 @@ export function MermaidRenderer({
         .cluster-animate:nth-child(1) { animation-delay: 0s; }
         .cluster-animate:nth-child(n+2) { animation-delay: 0.05s; }
       `}</style>
-      <div
-        ref={containerRef}
-        className={`mermaid-container ${className}`}
-        dangerouslySetInnerHTML={{ __html: svgContent }}
-      />
     </div>
   );
 }
