@@ -732,23 +732,30 @@ export function MermaidRenderer({
         return;
       }
 
+      // 输出清理后的代码用于调试
+      console.log("Cleaned Mermaid code:", cleanCode.substring(0, 500) + (cleanCode.length > 500 ? "..." : ""));
+
       // 尝试渲染
       let svg: string;
       let renderAttempts = 0;
-      const maxAttempts = 3;
+      const maxAttempts = 4;
+      let lastError: Error | null = null;
       
       while (renderAttempts < maxAttempts) {
         try {
           const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           const result = await mermaid.render(uniqueId, cleanCode);
           svg = result.svg;
+          console.log("Render successful on attempt", renderAttempts + 1);
           break; // 成功，退出循环
         } catch (renderError) {
+          lastError = renderError instanceof Error ? renderError : new Error(String(renderError));
           renderAttempts++;
-          console.warn(`Render attempt ${renderAttempts} failed, trying cleanup...`);
+          console.warn(`Render attempt ${renderAttempts} failed:`, lastError.message);
           
           if (renderAttempts >= maxAttempts) {
-            throw renderError;
+            console.error("All render attempts failed. Final code:", cleanCode);
+            throw lastError;
           }
           
           // 根据尝试次数应用不同的清理策略
@@ -811,29 +818,97 @@ export function MermaidRenderer({
     let cleanCode = code;
     
     if (attempt === 1) {
-      // 第一次失败：移除逗号后的内容
+      // 第一次失败：移除节点文本中逗号后的内容
+      console.log("Applying cleanup strategy 1: Remove content after comma in node text");
       cleanCode = cleanCode.split("\n").map(line => {
         return line.replace(/(\w+)\[([^\],]+),[^\]]*\]/g, '$1[$2]');
       }).join("\n");
     } else if (attempt === 2) {
-      // 第二次失败：更激进的清理
-      // 1. 移除所有 classDef 和 class 语句
+      // 第二次失败：移除所有 classDef 和 class 语句
+      console.log("Applying cleanup strategy 2: Remove classDef and class statements");
       cleanCode = cleanCode.split("\n").filter(line => {
         const trimmed = line.trim();
         return !trimmed.startsWith("classDef ") && !trimmed.startsWith("class ");
       }).join("\n");
       
-      // 2. 简化节点定义
+      // 简化节点定义
       cleanCode = cleanCode.split("\n").map(line => {
-        // 移除节点文本中的所有特殊字符
         return line.replace(/(\w+)\[([^\]]+)\]/g, (match, id, text) => {
           const simplified = text.replace(/[,\(\)\{\}<>]/g, ' ').trim();
           return `${id}[${simplified}]`;
         });
       }).join("\n");
+    } else if (attempt === 3) {
+      // 第三次失败：最激进的清理 - 只保留基本语法
+      console.log("Applying cleanup strategy 3: Most aggressive cleanup");
       
-      // 3. 移除空行
-      cleanCode = cleanCode.split("\n").filter(l => l.trim()).join("\n");
+      const lines = cleanCode.split("\n");
+      const cleanedLines: string[] = [];
+      let inDiagram = false;
+      
+      for (const line of lines) {
+        const trimmed = line.trim();
+        
+        // 保留图表类型声明
+        if (/^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|mindmap|gantt|journey)/i.test(trimmed)) {
+          inDiagram = true;
+          cleanedLines.push(trimmed);
+          continue;
+        }
+        
+        if (!inDiagram) continue;
+        
+        // 跳过所有样式定义
+        if (trimmed.startsWith("classDef") || trimmed.startsWith("class ")) continue;
+        
+        // 跳过 subgraph 但保留 end
+        if (trimmed.startsWith("subgraph ")) {
+          // 提取 subgraph 名称
+          const name = trimmed.substring(9).trim();
+          if (name && !name.includes("[")) {
+            cleanedLines.push(`subgraph ${name}`);
+          }
+          continue;
+        }
+        
+        if (trimmed === "end") {
+          cleanedLines.push("end");
+          continue;
+        }
+        
+        // 简化节点定义
+        const simplifiedLine = line
+          // 移除节点文本中的所有特殊字符
+          .replace(/(\w+)\[([^\]]+)\]/g, (match, id, text) => {
+            const clean = text.replace(/[,\(\)\{\}<>\/\\|]/g, ' ').replace(/\s+/g, ' ').trim();
+            return `${id}[${clean}]`;
+          })
+          // 移除连接标签中的特殊字符
+          .replace(/\|([^|]+)\|/g, (match, text) => {
+            const clean = text.replace(/[,\(\)\{\}<>\/\\|]/g, ' ').replace(/\s+/g, ' ').trim();
+            return `|${clean}|`;
+          });
+        
+        // 检查是否是有效的连接语句
+        if (/^\s*\w+.*-->/i.test(simplifiedLine) || 
+            /^\s*\w+\[/i.test(simplifiedLine) ||
+            /^\s*\w+\(/i.test(simplifiedLine) ||
+            /^\s*\w+\(/i.test(simplifiedLine) ||
+            trimmed === "") {
+          cleanedLines.push(simplifiedLine);
+        }
+      }
+      
+      cleanCode = cleanedLines.join("\n");
+      
+      // 验证并修复 subgraph/end 配对
+      const subgraphCount = (cleanCode.match(/\bsubgraph\b/gi) || []).length;
+      const endCount = (cleanCode.match(/\bend\b/gi) || []).length;
+      if (subgraphCount > endCount) {
+        for (let i = 0; i < subgraphCount - endCount; i++) {
+          cleanCode += "\nend";
+        }
+      }
     }
     
     return cleanCode;
