@@ -940,53 +940,48 @@ export function MermaidRenderer({
       
       // 检测 SVG 中是否包含错误信息 - 在修改前先检查
       console.log("SVG length:", processedSvg.length);
-      console.log("SVG contains 'Syntax error':", processedSvg.includes('Syntax error'));
-      console.log("SVG contains 'error-text':", processedSvg.includes('error-text'));
+      
+      // 检查是否有实际的错误文本元素，而不只是 CSS 类定义
+      // 真正的错误会有 <text> 或 <g> 元素包含错误信息
+      const hasErrorText = /<text[^>]*class="[^"]*error-text[^"]*"[^>]*>[^<]+<\/text>/i.test(processedSvg);
+      const hasErrorGroup = /<g[^>]*class="[^"]*error[^"]*"/i.test(processedSvg) && 
+                            processedSvg.includes("Syntax error");
+      
+      console.log("SVG has error-text element:", hasErrorText);
+      console.log("SVG has error group:", hasErrorGroup);
       
       // 如果 SVG 包含错误，提取并显示错误详情
-      if (processedSvg.includes('Syntax error') || processedSvg.includes('error-text')) {
-        console.log("SVG error detected, extracting error info...");
+      if (hasErrorText || hasErrorGroup) {
+        console.log("Real error detected in SVG, extracting error info...");
         
         // 提取错误信息 - 尝试多种模式
-        const errorMatch = processedSvg.match(/class="error-text"[^>]*>([^<]+)</);
+        const errorMatch = processedSvg.match(/<text[^>]*class="[^"]*error-text[^"]*"[^>]*>([^<]+)<\/text>/i);
         if (errorMatch) {
           console.log("Extracted error text:", errorMatch[1]);
           throw new Error(errorMatch[1]);
         }
         
-        // 尝试提取更详细的错误信息
-        const syntaxErrorMatch = processedSvg.match(/Syntax error in text.*?mermaid-\d+-\d+/);
-        if (syntaxErrorMatch) {
-          console.log("Syntax error found in SVG:", syntaxErrorMatch[0]);
-          throw new Error("图表语法错误: " + syntaxErrorMatch[0]);
-        }
-        
-        // 尝试提取其他错误格式
-        const errorMessageMatch = processedSvg.match(/<text[^>]*class="error[^"]*"[^>]*>([^<]+)</);
-        if (errorMessageMatch) {
-          console.log("Extracted error message:", errorMessageMatch[1]);
-          throw new Error(errorMessageMatch[1]);
-        }
-        
         // 尝试提取所有 text 元素中的错误信息
-        const allTextInError = processedSvg.match(/class="error[^"]*"[^>]*>\s*<text[^>]*>([^<]+)</g);
-        if (allTextInError) {
-          console.log("Error texts found:", allTextInError);
-          const cleanError = allTextInError.map(t => t.replace(/<[^>]*>/g, '').trim()).join(' ');
+        const allErrorTexts = processedSvg.match(/<text[^>]*class="[^"]*error[^"]*"[^>]*>([^<]+)<\/text>/gi);
+        if (allErrorTexts && allErrorTexts.length > 0) {
+          console.log("All error texts:", allErrorTexts);
+          const cleanError = allErrorTexts.map(t => t.replace(/<[^>]*>/g, '').trim()).join(' ');
           if (cleanError) {
             throw new Error(cleanError);
           }
         }
         
-        // 最后尝试：输出 SVG 片段用于调试
-        const errorSectionStart = processedSvg.indexOf('error');
-        if (errorSectionStart > -1) {
-          const errorContext = processedSvg.substring(Math.max(0, errorSectionStart - 100), errorSectionStart + 500);
-          console.log("Error context in SVG:", errorContext);
+        // 尝试提取语法错误信息
+        const syntaxErrorMatch = processedSvg.match(/Syntax error[^<]*/i);
+        if (syntaxErrorMatch) {
+          console.log("Syntax error found:", syntaxErrorMatch[0]);
+          throw new Error(syntaxErrorMatch[0]);
         }
         
         throw new Error("图表语法错误");
       }
+      
+      console.log("SVG appears valid, processing...");
       
       // 添加动画类
       if (animated) {
