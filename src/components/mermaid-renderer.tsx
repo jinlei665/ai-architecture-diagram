@@ -139,36 +139,61 @@ function sanitizeMermaidCode(code: string): string {
   console.log("Keyword count:", keywordCount, "Newline count:", newlineCount);
   
   // 检测是否缺少必要的换行符（代码明显缺少换行）
-  const needsLineBreaks = cleanCode.length > 100 && (
-    newlineCount < 5 || 
-    keywordCount > newlineCount ||
-    !cleanCode.includes('\n  ')
-  );
+  // 如果代码长度超过 100 且换行符太少，则需要添加
+  const needsLineBreaks = cleanCode.length > 100 && newlineCount < 10;
   
   if (needsLineBreaks) {
-    console.log("Code needs line breaks, adding them...");
+    console.log("Code needs line breaks, applying aggressive line break insertion...");
+    console.log("Before processing, code looks like:", cleanCode.substring(0, 200));
     
-    // 在关键位置添加换行符
-    cleanCode = cleanCode
-      // 在图表类型声明后添加换行
-      .replace(/^(flowchart|graph)\s+(TB|TD|BT|LR|RL)\s*/i, '$1 $2\n  ')
-      // 在 classDef 前添加换行（确保缩进）
-      .replace(/\s+(classDef\s)/g, '\n  $1')
-      // 在 class 前添加换行（但不是 classDef）
-      .replace(/(\s+)(class\s+(?!\w*\s*:))/g, '\n  $2')
-      // 在 subgraph 前添加换行
-      .replace(/\s+(subgraph\s)/g, '\n  $1')
-      // 在独立的 end 前添加换行
-      .replace(/\s+(end\s*$)/gm, '\n  end\n')
-      // 在节点连接语句前添加换行
-      .replace(/\s+(\w+\s*(-->|-->>|---|->>|->|\.\.>|==>|<-->))/g, '\n  $1')
-      // 在节点定义前添加换行
-      .replace(/([^\n])(\s+)(\w+\[)/g, '$1\n  $3')
-      // 修复可能的多余换行
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    // 策略1：在所有 classDef 前添加换行（如果还没有换行）
+    cleanCode = cleanCode.replace(/([^\n])classDef\s/g, '$1\nclassDef ');
+    
+    // 策略2：在所有 subgraph 前添加换行（如果还没有换行）
+    cleanCode = cleanCode.replace(/([^\n])subgraph\s/g, '$1\nsubgraph ');
+    
+    // 策略3：在所有 end 前添加换行（独立的 end）
+    cleanCode = cleanCode.replace(/([^\n])\s+end(\s|$)/g, '$1\nend\n');
+    
+    // 策略4：在节点连接语句前添加换行
+    // 匹配: NodeID --> 或 NodeID[...] -->
+    // 但避免在已有换行的地方重复添加
+    cleanCode = cleanCode.replace(/([^\n\s])(\w+)\s*(-->|-->>|---|->>|->|\.\.>|==>|<-->)/g, '$1\n  $2 $3');
+    
+    // 策略5：在节点定义前添加换行（匹配 NodeID[...] 格式）
+    // 但避免在已有换行或 subgraph 后的地方添加
+    cleanCode = cleanCode.replace(/([^\n\[\]])(\w+)\[/g, '$1\n  $2[');
+    
+    // 策略6：在 class 语句前添加换行（但不是 classDef）
+    cleanCode = cleanCode.replace(/([^\n])class\s+(\w+\s+\w+)/g, '$1\nclass $2');
+    
+    // 清理开头可能的多余换行
+    cleanCode = cleanCode.replace(/^\s*\n/, '');
+    
+    // 修复可能的多余换行
+    cleanCode = cleanCode.replace(/\n{3,}/g, '\n\n');
+    
+    // 添加适当的缩进
+    const lines = cleanCode.split('\n');
+    const indentedLines = lines.map((line, index) => {
+      const trimmed = line.trim();
+      // 空行保持
+      if (!trimmed) return '';
+      // 图表类型声明不缩进
+      if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
+        return trimmed;
+      }
+      // end 不缩进
+      if (trimmed === 'end') {
+        return trimmed;
+      }
+      // 其他行缩进 2 空格
+      return '  ' + trimmed;
+    });
+    cleanCode = indentedLines.join('\n').trim();
     
     console.log("After adding line breaks, line count:", cleanCode.split('\n').length);
+    console.log("After processing, first 300 chars:", cleanCode.substring(0, 300));
   }
   
   // 输出处理后的代码预览（显示换行符）

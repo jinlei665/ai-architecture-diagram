@@ -758,6 +758,13 @@ export async function POST(request: NextRequest) {
             }
           }
 
+          // 输出 LLM 原始返回的代码，用于诊断
+          console.log("=== LLM Raw Output ===");
+          console.log("Total length:", mermaidCode.length);
+          console.log("Newline count:", (mermaidCode.match(/\n/g) || []).length);
+          console.log("First 500 chars:", mermaidCode.substring(0, 500));
+          console.log("======================");
+
           // 发送图表完成信号
           controller.enqueue(
             encoder.encode(
