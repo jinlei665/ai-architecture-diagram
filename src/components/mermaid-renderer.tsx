@@ -416,19 +416,19 @@ export function MermaidRenderer({
       startOnLoad: false,
       theme: "base",
       themeVariables: {
-        primaryColor: "#3b82f6",
-        primaryTextColor: "#1e293b",
-        primaryBorderColor: "#2563eb",
+        primaryColor: "#8b5cf6",
+        primaryTextColor: "#e2e8f0",
+        primaryBorderColor: "#a78bfa",
         lineColor: "#64748b",
-        secondaryColor: "#f1f5f9",
-        tertiaryColor: "#e2e8f0",
-        background: "#ffffff",
-        mainBkg: "#ffffff",
-        nodeBorder: "#3b82f6",
-        clusterBkg: "#f8fafc",
-        clusterBorder: "#cbd5e1",
-        titleColor: "#1e293b",
-        edgeLabelBackground: "#ffffff",
+        secondaryColor: "#1e293b",
+        tertiaryColor: "#334155",
+        background: "transparent",
+        mainBkg: "#1e293b",
+        nodeBorder: "#8b5cf6",
+        clusterBkg: "#0f172a",
+        clusterBorder: "#475569",
+        titleColor: "#e2e8f0",
+        edgeLabelBackground: "#1e293b",
         fontFamily: "system-ui, -apple-system, sans-serif",
       },
       flowchart: {
@@ -520,18 +520,21 @@ export function MermaidRenderer({
 
       lastRenderedCodeRef.current = code;
 
+      let processedSvg = svg;
+      
+      // 添加动画类
       if (animated) {
-        let processedSvg = svg;
-        // 添加动画类
         processedSvg = processedSvg.replace("<svg ", `<svg class="mermaid-svg" `);
         processedSvg = processedSvg.replace(/class="node/g, `class="node node-animate`);
         processedSvg = processedSvg.replace(/class="edgePath/g, `class="edgePath edge-animate`);
         processedSvg = processedSvg.replace(/class="cluster/g, `class="cluster cluster-animate`);
-        setSvgContent(processedSvg);
-      } else {
-        setSvgContent(svg);
       }
-
+      
+      // 修复暗色主题下的文本颜色
+      processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
+      processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
+      
+      setSvgContent(processedSvg);
       setError(null);
       setIsLoading(false);
     } catch (err) {
@@ -552,16 +555,13 @@ export function MermaidRenderer({
   // 加载状态
   if (isLoading && !svgContent) {
     return (
-      <div className="flex items-center justify-center p-16 bg-gradient-to-br from-slate-50 to-blue-50 rounded-xl min-h-[300px]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="relative w-14 h-14">
-            <div className="absolute inset-0 rounded-full border-4 border-blue-200"></div>
-            <div className="absolute inset-0 rounded-full border-4 border-blue-500 border-t-transparent animate-spin"></div>
+      <div className="flex items-center justify-center min-h-[300px]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="relative w-12 h-12">
+            <div className="absolute inset-0 rounded-full border-2 border-violet-500/20"></div>
+            <div className="absolute inset-0 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"></div>
           </div>
-          <div className="text-center">
-            <p className="text-sm font-medium text-slate-700">正在渲染图表</p>
-            <p className="text-xs text-slate-500 mt-1">请稍候...</p>
-          </div>
+          <p className="text-sm text-slate-500">正在渲染图表...</p>
         </div>
       </div>
     );
@@ -570,20 +570,20 @@ export function MermaidRenderer({
   // 错误状态
   if (error && !svgContent) {
     return (
-      <div className="p-6 bg-red-50 border border-red-200 rounded-xl">
+      <div className="p-6 bg-rose-500/10 border border-rose-500/20 rounded-xl">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center flex-shrink-0">
+            <svg className="w-4 h-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
           </div>
           <div className="flex-1">
-            <p className="text-red-800 font-medium">{error}</p>
+            <p className="text-rose-400 font-medium text-sm">{error}</p>
             <details className="mt-3">
-              <summary className="text-xs text-red-600 cursor-pointer hover:text-red-800">
+              <summary className="text-xs text-slate-500 cursor-pointer hover:text-slate-400">
                 查看原始代码
               </summary>
-              <pre className="mt-2 p-3 bg-white rounded-lg text-xs overflow-auto max-h-40 font-mono border border-red-100">
+              <pre className="mt-2 p-3 bg-black/30 rounded-lg text-xs overflow-auto max-h-40 font-mono text-slate-400 border border-white/5">
                 {code}
               </pre>
             </details>
@@ -596,10 +596,10 @@ export function MermaidRenderer({
   // 空状态
   if (!svgContent) {
     return (
-      <div className="flex items-center justify-center p-12 text-slate-500 min-h-[200px]">
+      <div className="flex items-center justify-center min-h-[200px] text-slate-500">
         <div className="text-center">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-slate-100 flex items-center justify-center">
-            <svg className="w-6 h-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-white/5 flex items-center justify-center">
+            <svg className="w-6 h-6 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
             </svg>
           </div>
@@ -611,7 +611,7 @@ export function MermaidRenderer({
 
   // 渲染图表
   return (
-    <div className="mermaid-wrapper">
+    <div className="mermaid-wrapper flex justify-center">
       <style jsx global>{`
         .mermaid-wrapper {
           --anim-duration: 0.5s;
@@ -624,14 +624,8 @@ export function MermaidRenderer({
         }
         
         @keyframes fadeInScale {
-          from {
-            opacity: 0;
-            transform: scale(0.95);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
+          from { opacity: 0; transform: scale(0.98); }
+          to { opacity: 1; transform: scale(1); }
         }
         
         /* 节点动画 */
@@ -641,19 +635,13 @@ export function MermaidRenderer({
         }
         
         @keyframes nodeReveal {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
         }
         
         /* 节点悬停效果 */
         .node-animate:hover {
-          filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.25));
+          filter: drop-shadow(0 4px 12px rgba(139, 92, 246, 0.3));
           cursor: pointer;
           transition: filter 0.2s ease;
         }
@@ -665,29 +653,8 @@ export function MermaidRenderer({
         }
         
         @keyframes edgeDraw {
-          from {
-            opacity: 0;
-            stroke-dashoffset: 1000;
-          }
-          to {
-            opacity: 1;
-            stroke-dashoffset: 0;
-          }
-        }
-        
-        /* 边线流动效果 */
-        .edge-animate path {
-          stroke-dasharray: 8, 4;
-          animation: edgeFlow 2s linear infinite;
-        }
-        
-        @keyframes edgeFlow {
-          from {
-            stroke-dashoffset: 0;
-          }
-          to {
-            stroke-dashoffset: -24;
-          }
+          from { opacity: 0; }
+          to { opacity: 1; }
         }
         
         /* 集群/容器动画 */
@@ -697,14 +664,8 @@ export function MermaidRenderer({
         }
         
         @keyframes clusterFade {
-          from {
-            opacity: 0;
-            transform: scale(0.98);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
+          from { opacity: 0; transform: scale(0.99); }
+          to { opacity: 1; transform: scale(1); }
         }
         
         /* 依次出现延迟 */
@@ -714,22 +675,17 @@ export function MermaidRenderer({
         .node-animate:nth-child(4) { animation-delay: 0.2s; }
         .node-animate:nth-child(5) { animation-delay: 0.25s; }
         .node-animate:nth-child(6) { animation-delay: 0.3s; }
-        .node-animate:nth-child(7) { animation-delay: 0.35s; }
-        .node-animate:nth-child(8) { animation-delay: 0.4s; }
-        .node-animate:nth-child(n+9) { animation-delay: 0.45s; }
+        .node-animate:nth-child(n+7) { animation-delay: 0.35s; }
         
         .edge-animate:nth-child(1) { animation-delay: 0.3s; }
-        .edge-animate:nth-child(2) { animation-delay: 0.35s; }
-        .edge-animate:nth-child(3) { animation-delay: 0.4s; }
-        .edge-animate:nth-child(n+4) { animation-delay: 0.45s; }
+        .edge-animate:nth-child(n+2) { animation-delay: 0.4s; }
         
         .cluster-animate:nth-child(1) { animation-delay: 0s; }
-        .cluster-animate:nth-child(2) { animation-delay: 0.05s; }
-        .cluster-animate:nth-child(n+3) { animation-delay: 0.1s; }
+        .cluster-animate:nth-child(n+2) { animation-delay: 0.05s; }
       `}</style>
       <div
         ref={containerRef}
-        className={`mermaid-container overflow-auto ${className}`}
+        className={`mermaid-container ${className}`}
         dangerouslySetInnerHTML={{ __html: svgContent }}
       />
     </div>

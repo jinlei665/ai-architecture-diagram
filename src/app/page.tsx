@@ -1,10 +1,8 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -22,8 +20,12 @@ import {
   Trash2,
   Wand2,
   ChevronRight,
-  Github,
-  Zap,
+  Code2,
+  Image,
+  Lightbulb,
+  FileCode,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 const DIAGRAM_TYPES = [
@@ -41,25 +43,25 @@ const EXAMPLE_PROMPTS = [
   {
     title: "电商微服务架构",
     prompt:
-      "设计一个完整的电商微服务架构，包含：客户端层（Web、App、小程序），接入层（CDN、负载均衡、API网关），服务层（用户服务、商品服务、订单服务、支付服务、库存服务、通知服务），数据层（MySQL分库分表、Redis缓存集群、MongoDB商品库、Elasticsearch搜索），消息队列（RabbitMQ），外部服务（支付宝、微信支付、短信网关、对象存储）。请展示完整的服务调用关系和数据流向。",
+      "设计一个完整的电商微服务架构，包含客户端层、接入层、服务层、数据层和外部服务。",
     type: "architecture",
   },
   {
     title: "高可用AWS架构",
     prompt:
-      "设计一个高可用的Web应用AWS架构，跨两个可用区部署。包含：Route53 DNS，CloudFront CDN，WAF防火墙，ALB负载均衡，EC2自动伸缩组，ElastiCache Redis集群，RDS MySQL主从复制，S3静态资源和日志存储，SQS消息队列，CloudWatch监控。请标注VPC、公有子网、私有子网的网络拓扑。",
+      "设计一个高可用的Web应用AWS架构，跨两个可用区部署。",
     type: "aws",
   },
   {
     title: "订单支付时序图",
     prompt:
-      "绘制一个完整的订单支付流程时序图，参与者包括：用户、客户端、API网关、订单服务、支付服务、风控服务、微信支付、支付宝、消息队列、通知服务。流程包括：下单、风控校验、支付方式选择、支付网关调用、异步通知、订单状态更新、库存扣减、消息推送等步骤。请处理支付成功、失败、超时等分支场景。",
+      "绘制订单支付流程时序图，包含用户、客户端、订单服务、支付服务等参与者。",
     type: "sequence",
   },
   {
     title: "电商系统ER图",
     prompt:
-      "设计一个电商系统的数据库ER图，包含以下实体：用户(用户ID、用户名、密码、邮箱、手机、创建时间)，商品(商品ID、名称、描述、价格、库存、分类ID)，分类(分类ID、名称、父分类ID)，订单(订单ID、用户ID、总金额、状态、创建时间)，订单项(订单项ID、订单ID、商品ID、数量、单价)，支付(支付ID、订单ID、金额、支付方式、状态)，地址(地址ID、用户ID、省市区、详细地址)。请正确标注主键、外键和关系类型。",
+      "设计电商系统的数据库ER图，包含用户、商品、订单等实体。",
     type: "erDiagram",
   },
 ];
@@ -75,11 +77,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<"diagram" | "code">("diagram");
   const diagramRef = useRef<HTMLDivElement>(null);
 
-  // 解析上传的文档
   const handleFileUpload = async (file: File) => {
     setUploadedFile(file);
-
-    // 读取文件内容
     const reader = new FileReader();
     reader.onload = (e) => {
       const content = e.target?.result as string;
@@ -87,8 +86,7 @@ export default function Home() {
     };
 
     if (file.type === "application/pdf") {
-      // 对于 PDF，这里简化处理，实际应该用 PDF 解析库
-      setDocumentContent(`[PDF 文档: ${file.name}] - 请在文本框中描述您想从 PDF 中提取的架构信息`);
+      setDocumentContent(`[PDF 文档: ${file.name}]`);
     } else {
       reader.readAsText(file);
     }
@@ -97,9 +95,7 @@ export default function Home() {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (file) {
-      handleFileUpload(file);
-    }
+    if (file) handleFileUpload(file);
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -116,19 +112,11 @@ export default function Home() {
     try {
       const response = await fetch("/api/generate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          prompt,
-          diagramType,
-          documentContent,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, diagramType, documentContent }),
       });
 
-      if (!response.ok) {
-        throw new Error("生成失败");
-      }
+      if (!response.ok) throw new Error("生成失败");
 
       const reader = response.body?.getReader();
       if (!reader) throw new Error("无法读取响应");
@@ -148,19 +136,15 @@ export default function Home() {
           if (line.startsWith("data: ")) {
             try {
               const data = JSON.parse(line.slice(6));
-
               if (data.stage === "diagram" && data.content) {
                 accumulatedCode += data.content;
                 setMermaidCode(accumulatedCode);
               }
-
               if (data.stage === "recommendation" && data.content) {
                 accumulatedRecommendation += data.content;
                 setRecommendation(accumulatedRecommendation);
               }
-            } catch {
-              // 忽略解析错误
-            }
+            } catch { /* ignore */ }
           }
         }
       }
@@ -179,160 +163,148 @@ export default function Home() {
     setDocumentContent("");
   };
 
+  const hasContent = mermaidCode || recommendation;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-      {/* 顶部导航 */}
-      <header className="sticky top-0 z-50 border-b bg-white/80 backdrop-blur-md dark:bg-slate-900/80">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+    <div className="h-screen flex flex-col bg-[#0a0a0f] text-slate-100 overflow-hidden">
+      {/* Header */}
+      <header className="shrink-0 border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-xl z-50">
+        <div className="px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
               <Wand2 className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              <h1 className="text-lg font-semibold bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
                 AI 架构图生成器
               </h1>
-              <p className="text-xs text-muted-foreground">
-                一句话生成专业架构图
-              </p>
             </div>
           </div>
-          <a
-            href="https://github.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <Github className="h-4 w-4" />
-            GitHub
-          </a>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500">Powered by Mermaid</span>
+          </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
-        <div className="grid lg:grid-cols-2 gap-6">
-          {/* 左侧：输入区 */}
-          <div className="space-y-4">
-            {/* 图表类型选择 */}
-            <Card className="border-border/50 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-500" />
-                  选择图表类型
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Select value={diagramType} onValueChange={setDiagramType}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="选择图表类型" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIAGRAM_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        <span className="flex items-center gap-2">
-                          <span>{type.icon}</span>
-                          <span>{type.label}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </CardContent>
-            </Card>
-
-            {/* 输入区 */}
-            <Card className="border-border/50 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">描述您的需求</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Textarea
-                  placeholder="例如：设计一个电商系统的微服务架构，包含用户服务、商品服务、订单服务、支付服务..."
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  className="min-h-32 resize-none"
-                  disabled={isGenerating}
-                />
-
-                {/* 文件上传区 */}
-                <div
-                  onDrop={handleDrop}
-                  onDragOver={handleDragOver}
-                  className="border-2 border-dashed border-border/50 rounded-lg p-4 text-center hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
-                  onClick={() => {
-                    const input = document.createElement("input");
-                    input.type = "file";
-                    input.accept = ".txt,.md,.json,.yaml,.pdf,.doc,.docx";
-                    input.onchange = (e) => {
-                      const file = (e.target as HTMLInputElement).files?.[0];
-                      if (file) handleFileUpload(file);
-                    };
-                    input.click();
-                  }}
-                >
-                  {uploadedFile ? (
-                    <div className="flex items-center justify-center gap-2 text-sm">
-                      <FileText className="h-4 w-4 text-green-500" />
-                      <span className="text-foreground">
-                        {uploadedFile.name}
+      {/* Main Content */}
+      <div className="flex-1 flex min-h-0">
+        {/* Left Panel - Input */}
+        <aside className="w-80 shrink-0 border-r border-white/5 bg-[#0c0c12] flex flex-col">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Diagram Type */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+                图表类型
+              </label>
+              <Select value={diagramType} onValueChange={setDiagramType}>
+                <SelectTrigger className="bg-[#14141c] border-white/10 text-slate-200 hover:bg-[#1a1a24]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#14141c] border-white/10">
+                  {DIAGRAM_TYPES.map((type) => (
+                    <SelectItem 
+                      key={type.value} 
+                      value={type.value}
+                      className="text-slate-200 focus:bg-white/5 focus:text-white"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>{type.icon}</span>
+                        <span>{type.label}</span>
                       </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setUploadedFile(null);
-                          setDocumentContent("");
-                        }}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="text-sm text-muted-foreground">
-                      <Upload className="h-5 w-5 mx-auto mb-2" />
-                      拖拽或点击上传文档（支持 .txt, .md, .json 等）
-                    </div>
-                  )}
-                </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-                {/* 操作按钮 */}
-                <div className="flex gap-3">
-                  <Button
-                    onClick={generateDiagram}
-                    disabled={isGenerating || (!prompt.trim() && !documentContent.trim())}
-                    className="flex-1 gap-2 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
-                  >
-                    {isGenerating ? (
-                      <>
-                        <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        生成中...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4" />
-                        生成图表
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={clearAll}
-                    disabled={isGenerating}
+            {/* Prompt Input */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+                描述需求
+              </label>
+              <Textarea
+                placeholder="描述您想要的架构或流程..."
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                className="min-h-32 bg-[#14141c] border-white/10 text-slate-200 placeholder:text-slate-600 resize-none focus:border-violet-500/50"
+                disabled={isGenerating}
+              />
+            </div>
+
+            {/* File Upload */}
+            <div
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              className="border border-dashed border-white/10 rounded-lg p-4 text-center hover:border-violet-500/30 hover:bg-violet-500/5 transition-all cursor-pointer"
+              onClick={() => {
+                const input = document.createElement("input");
+                input.type = "file";
+                input.accept = ".txt,.md,.json,.yaml";
+                input.onchange = (e) => {
+                  const file = (e.target as HTMLInputElement).files?.[0];
+                  if (file) handleFileUpload(file);
+                };
+                input.click();
+              }}
+            >
+              {uploadedFile ? (
+                <div className="flex items-center justify-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-emerald-400" />
+                  <span className="text-slate-300">{uploadedFile.name}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setUploadedFile(null);
+                      setDocumentContent("");
+                    }}
+                    className="text-slate-500 hover:text-rose-400"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </Button>
+                  </button>
                 </div>
-              </CardContent>
-            </Card>
+              ) : (
+                <div className="text-sm text-slate-500">
+                  <Upload className="h-4 w-4 mx-auto mb-1" />
+                  上传文档
+                </div>
+              )}
+            </div>
 
-            {/* 示例提示 */}
-            <Card className="border-border/50 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-muted-foreground">
-                  快速开始示例
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
+            {/* Actions */}
+            <div className="flex gap-2">
+              <Button
+                onClick={generateDiagram}
+                disabled={isGenerating || (!prompt.trim() && !documentContent.trim())}
+                className="flex-1 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white shadow-lg shadow-violet-500/25"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    生成中...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    生成图表
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={clearAll}
+                disabled={isGenerating}
+                className="border-white/10 bg-transparent text-slate-400 hover:bg-white/5 hover:text-white"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {/* Examples */}
+            <div className="space-y-2 pt-4 border-t border-white/5">
+              <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+                示例
+              </label>
+              <div className="space-y-1">
                 {EXAMPLE_PROMPTS.map((example, index) => (
                   <button
                     key={index}
@@ -340,140 +312,129 @@ export default function Home() {
                       setPrompt(example.prompt);
                       setDiagramType(example.type);
                     }}
-                    className="w-full text-left p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors group"
+                    className="w-full text-left p-2.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.05] transition-colors group"
                     disabled={isGenerating}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">
+                      <span className="text-sm text-slate-300 group-hover:text-white">
                         {example.title}
                       </span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-600 group-hover:text-violet-400" />
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                      {example.prompt}
-                    </p>
                   </button>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
+        </aside>
 
-          {/* 右侧：结果展示区 */}
-          <div className="space-y-4">
-            {mermaidCode ? (
-              <>
-                {/* 图表展示 */}
-                <Card className="border-border/50 shadow-sm overflow-hidden">
-                  <CardHeader className="pb-3 flex flex-row items-center justify-between">
-                    <CardTitle className="text-base">生成结果</CardTitle>
-                    <div className="flex items-center gap-2">
-                      <div className="flex rounded-lg border border-border p-1">
-                        <button
-                          onClick={() => setActiveTab("diagram")}
-                          className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                            activeTab === "diagram"
-                              ? "bg-primary text-primary-foreground"
-                              : "hover:bg-muted"
-                          }`}
-                        >
-                          图表
-                        </button>
-                        <button
-                          onClick={() => setActiveTab("code")}
-                          className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                            activeTab === "code"
-                              ? "bg-primary text-primary-foreground"
-                              : "hover:bg-muted"
-                          }`}
-                        >
-                          代码
-                        </button>
-                      </div>
-                      <ExportButton
-                        mermaidCode={mermaidCode}
-                        containerRef={diagramRef}
-                      />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    {activeTab === "diagram" ? (
-                      <div
-                        ref={diagramRef}
-                        className="min-h-64 bg-white rounded-lg p-4 flex items-center justify-center overflow-auto"
-                      >
-                        <MermaidRenderer code={mermaidCode} animated />
-                      </div>
-                    ) : (
-                      <pre className="bg-slate-900 text-slate-100 p-4 rounded-lg text-sm overflow-auto max-h-96 font-mono">
-                        <code>{mermaidCode}</code>
-                      </pre>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* 实现建议 */}
-                {recommendation && (
-                  <RecommendationPanel content={recommendation} />
-                )}
-              </>
-            ) : (
-              /* 空状态 */
-              <Card className="border-border/50 shadow-sm h-96 flex items-center justify-center">
-                <div className="text-center text-muted-foreground">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/30 dark:to-purple-900/30 flex items-center justify-center">
-                    <Wand2 className="h-8 w-8 text-blue-500" />
+        {/* Right Panel - Output */}
+        <main className="flex-1 flex flex-col min-w-0 bg-[#0a0a0f]">
+          {hasContent ? (
+            <>
+              {/* Diagram Area */}
+              <div className="flex-1 flex flex-col min-h-0">
+                {/* Toolbar */}
+                <div className="shrink-0 px-6 py-3 border-b border-white/5 flex items-center justify-between bg-[#0a0a0f]">
+                  <div className="flex items-center gap-1 bg-[#14141c] rounded-lg p-1">
+                    <button
+                      onClick={() => setActiveTab("diagram")}
+                      className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-md transition-all ${
+                        activeTab === "diagram"
+                          ? "bg-violet-500/20 text-violet-400"
+                          : "text-slate-500 hover:text-slate-300"
+                      }`}
+                    >
+                      <Image className="h-4 w-4" />
+                      图表
+                    </button>
+                    <button
+                      onClick={() => setActiveTab("code")}
+                      className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-md transition-all ${
+                        activeTab === "code"
+                          ? "bg-violet-500/20 text-violet-400"
+                          : "text-slate-500 hover:text-slate-300"
+                      }`}
+                    >
+                      <Code2 className="h-4 w-4" />
+                      代码
+                    </button>
                   </div>
-                  <h3 className="text-lg font-medium text-foreground mb-2">
-                    开始生成您的图表
-                  </h3>
-                  <p className="text-sm max-w-xs mx-auto">
-                    在左侧输入描述或上传文档，AI 将自动为您生成专业的架构图和实现建议
-                  </p>
+                  <ExportButton
+                    mermaidCode={mermaidCode}
+                    containerRef={diagramRef}
+                  />
                 </div>
-              </Card>
-            )}
-          </div>
-        </div>
 
-        {/* 功能介绍 */}
-        <div className="mt-12 grid md:grid-cols-3 gap-6">
-          <Card className="border-border/50 shadow-sm bg-gradient-to-br from-blue-50 to-transparent dark:from-blue-950/30 dark:to-transparent">
-            <CardContent className="pt-6">
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center mb-4">
-                <Sparkles className="h-6 w-6 text-blue-500" />
+                {/* Content */}
+                <div className="flex-1 min-h-0 overflow-hidden">
+                  {activeTab === "diagram" ? (
+                    <div
+                      ref={diagramRef}
+                      className="h-full overflow-auto bg-[#0e0e14] p-6"
+                    >
+                      {mermaidCode ? (
+                        <MermaidRenderer code={mermaidCode} animated />
+                      ) : isGenerating ? (
+                        <div className="h-full flex items-center justify-center">
+                          <div className="text-center">
+                            <Loader2 className="h-8 w-8 animate-spin text-violet-500 mx-auto mb-3" />
+                            <p className="text-slate-500">正在生成图表...</p>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="h-full overflow-auto bg-[#0e0e14] p-6">
+                      <pre className="text-sm text-slate-300 font-mono">
+                        <code>{mermaidCode || "暂无代码"}</code>
+                      </pre>
+                    </div>
+                  )}
+                </div>
               </div>
-              <h3 className="font-semibold mb-2">智能生成</h3>
-              <p className="text-sm text-muted-foreground">
-                AI 自动理解您的需求，生成专业的 Mermaid 图表代码，支持多种图表类型
-              </p>
-            </CardContent>
-          </Card>
 
-          <Card className="border-border/50 shadow-sm bg-gradient-to-br from-purple-50 to-transparent dark:from-purple-950/30 dark:to-transparent">
-            <CardContent className="pt-6">
-              <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center mb-4">
-                <Zap className="h-6 w-6 text-purple-500" />
+              {/* Recommendation Panel - Fixed Height */}
+              {recommendation && (
+                <div className="shrink-0 h-64 border-t border-white/5 bg-[#0c0c12]">
+                  <div className="h-full overflow-y-auto p-4">
+                    <RecommendationPanel content={recommendation} />
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            /* Empty State */
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="text-center max-w-md">
+                <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 flex items-center justify-center">
+                  <Wand2 className="h-10 w-10 text-violet-400" />
+                </div>
+                <h2 className="text-2xl font-semibold text-white mb-3">
+                  开始创建架构图
+                </h2>
+                <p className="text-slate-500 mb-6">
+                  在左侧输入您的需求描述，AI 将自动生成专业的技术架构图、流程图、时序图等多种图表
+                </p>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div className="p-3 rounded-lg bg-white/[0.02]">
+                    <Image className="h-5 w-5 text-violet-400 mx-auto mb-2" />
+                    <p className="text-xs text-slate-400">多种图表</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/[0.02]">
+                    <Lightbulb className="h-5 w-5 text-amber-400 mx-auto mb-2" />
+                    <p className="text-xs text-slate-400">智能建议</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white/[0.02]">
+                    <FileCode className="h-5 w-5 text-emerald-400 mx-auto mb-2" />
+                    <p className="text-xs text-slate-400">多格式导出</p>
+                  </div>
+                </div>
               </div>
-              <h3 className="font-semibold mb-2">实现建议</h3>
-              <p className="text-sm text-muted-foreground">
-                不仅生成图表，还提供技术栈推荐、实现步骤、替代方案等完整建议
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/50 shadow-sm bg-gradient-to-br from-green-50 to-transparent dark:from-green-950/30 dark:to-transparent">
-            <CardContent className="pt-6">
-              <div className="w-12 h-12 rounded-xl bg-green-500/10 flex items-center justify-center mb-4">
-                <FileText className="h-6 w-6 text-green-500" />
-              </div>
-              <h3 className="font-semibold mb-2">多格式导出</h3>
-              <p className="text-sm text-muted-foreground">
-                支持导出为 PNG、SVG、HTML、Markdown 等多种格式，方便分享和文档集成
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
