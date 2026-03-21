@@ -135,6 +135,10 @@ function sanitizeMermaidCode(code: string): string {
       if (trimmedLine.startsWith("###") || trimmedLine.startsWith("**")) {
         continue;
       }
+      // 跳过空行后的说明文字
+      if (trimmedLine.startsWith("1.") || trimmedLine.startsWith("- ")) {
+        continue;
+      }
       cleanLines.push(line);
     }
   }
@@ -145,13 +149,25 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
-  // 修复节点文本中的特殊字符
-  cleanCode = cleanCode.replace(/\[([^\]]*)\]/g, (match, content) => {
-    let fixed = content;
-    fixed = fixed.replace(/\(/g, "（").replace(/\)/g, "）");
-    fixed = fixed.replace(/[<>{}|\\\/]/g, "");
-    return `[${fixed}]`;
-  });
+  // 修复 ER 图中的双重约束问题（如 "string id PK FK" -> "string id PK"）
+  // Mermaid ER 图每个字段只能有一个约束
+  cleanCode = cleanCode.replace(
+    /(\w+)\s+(string|int|decimal|datetime|boolean|text)\s+(\w+)\s+(PK|FK|UK)\s+(PK|FK|UK)/gi,
+    (match, fieldName, fieldType, fieldRest, constraint1, constraint2) => {
+      // 保留第一个约束，忽略第二个
+      return `${fieldName} ${fieldType} ${fieldRest} ${constraint1}`;
+    }
+  );
+  
+  // 修复节点文本中的特殊字符（非 ER 图）
+  if (!cleanCode.toLowerCase().includes("erdiagram")) {
+    cleanCode = cleanCode.replace(/\[([^\]]*)\]/g, (match, content) => {
+      let fixed = content;
+      fixed = fixed.replace(/\(/g, "（").replace(/\)/g, "）");
+      fixed = fixed.replace(/[<>{}|\\\/]/g, "");
+      return `[${fixed}]`;
+    });
+  }
   
   // 修复无效的 & 操作符用法
   // Mermaid 的 & 只能用于连接语句中，如 A & B --> C

@@ -9,88 +9,107 @@ interface GenerateRequest {
   documentContent?: string;
 }
 
-// 核心语法规则
+// 核心语法规则 - 所有图表类型通用
 const SYNTAX_RULES = `
-【语法规则 - 必须遵守】
-1. 节点ID：只用英文、数字、下划线，如 UserService、Order_DB、API_Gateway
-2. 节点文本：支持中文，用方括号[]包裹，如 UserService[用户服务]
-3. 禁止HTML标签：<br/>、<b>等一律禁用，换行用空格
-4. 特殊字符：节点文本中不要用括号()[]{}，改用中文（）【】
-5. 每个节点定义独占一行，只有带连接符(--)的节点才能在同一行
-6. subgraph必须有对应的end
-7. 连接符：--> 箭头连接、--- 无箭头、-.-> 虚线箭头、===> 粗箭头
-8. 连接标签：A -->|标签| B，标签写连接含义
+【核心语法规则 - 必须遵守】
 
-【禁止事项 - 绝对不要使用】
-1. ❌ 禁止使用 & 符号：不要写 "A & B --> C"，改用单独的连接：
-   A --> C
-   B --> C
-2. ❌ 禁止行尾不完整连接：不要写 "A -->" 或 "A -->|"，每条连接必须有目标节点
-3. ❌ 禁止在代码块后添加说明：只输出纯Mermaid代码，不要输出 ### 标题或说明文字
-4. ❌ 禁止使用特殊符号：不要在节点ID中使用 @、#、$、%、^、*、& 等符号
-5. ❌ 禁止使用 markdown 格式：不要在 Mermaid 代码中使用 **粗体** 或 ### 标题
+1. 节点ID规则：
+   - 只使用英文字母、数字、下划线
+   - 正确：UserService、order_db、APIGateway
+   - 错误：User-Service、订单服务、user@service
+
+2. 节点文本规则：
+   - 支持中文，用方括号包裹
+   - 正确：UserService[用户服务]
+   - 错误：UserService[用户(服务)]
+
+3. 禁止使用HTML标签：
+   - 错误：Node[文本<br/>换行]
+   - 正确：Node[文本 换行]
+
+4. 连接语句规则：
+   - 每条连接必须有完整的起点和终点
+   - 正确：A --> B
+   - 错误：A --> （缺少终点）
+
+【禁止事项 - 违反将导致解析失败】
+
+❌ 禁止使用 & 符号连接节点
+   错误：A & B --> C
+   正确：A --> C
+         B --> C
+
+❌ 禁止行尾不完整的连接
+   错误：A -->
+   错误：A -->|
+   正确：A --> B
+
+❌ 禁止在代码后添加Markdown格式
+   错误：graph TD ... ### 说明文字
+   正确：只输出纯代码
+
+❌ 禁止未闭合的subgraph
+   错误：subgraph 缺少end
+   正确：subgraph ... end
 
 【输出格式要求】
-- 只输出纯 Mermaid 代码，不要包裹在 \`\`\`mermaid \`\`\` 中
-- 代码结束后立即停止，不要添加任何说明或注释
-- 确保每个 subgraph 都有对应的 end
-- 确保每条连接都完整（有起点和终点）
-`;
-
-// 样式系统
-const STYLE_SYSTEM = `
-【样式系统 - 让图表更专业】
-定义样式类：
-classDef container fill:#e3f2fd,stroke:#1976d2,strokeWidth:2
-classDef service fill:#fff3e0,stroke:#f57c00,strokeWidth:2
-classDef database fill:#f3e5f5,stroke:#7b1fa2,strokeWidth:2
-classDef queue fill:#e8f5e9,stroke:#388e3c,strokeWidth:2
-classDef external fill:#fce4ec,stroke:#c2185b,strokeWidth:2
-classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2
-
-应用样式：
-class UserService,OrderService service
-class UserDB,OrderDB database
-
-节点形状：
-- 矩形：A[文本]
-- 圆角：A(文本)
-- 圆形：A((文本))
-- 菱形：A{文本}
-- 圆柱(数据库)：A[(文本)]
-- 平行四边形：A[/文本/]
-- 六边形：A{{文本}}
+- 只输出纯Mermaid代码
+- 不要包裹在 \`\`\`mermaid \`\`\` 中
+- 代码结束后立即停止，不要添加任何说明
 `;
 
 // 流程图/架构图专用提示词
 const FLOWCHART_PROMPT = `你是一位资深系统架构师，精通使用 Mermaid 绘制专业的技术架构图和流程图。
 
-【设计原则】
-1. 层次分明：使用 subgraph 划分不同层级（前端层、后端层、数据层、外部服务）
-2. 组件丰富：一个复杂系统至少包含 10-20 个组件
-3. 连接清晰：标注每条连接的含义（如"HTTP请求"、"消息推送"、"数据同步"）
-4. 样式区分：不同类型的组件使用不同颜色和形状
+${SYNTAX_RULES}
 
-【标准架构图模板】
+【架构图设计原则】
+
+1. 层次分明 - 使用 subgraph 组织架构层次：
+   - 客户端层：Web、App、小程序
+   - 接入层：CDN、负载均衡、API网关
+   - 服务层：微服务、业务逻辑
+   - 数据层：数据库、缓存、消息队列
+   - 外部服务：第三方API、支付等
+
+2. 组件丰富 - 复杂系统应包含15-25个组件
+
+3. 样式区分 - 使用 classDef 定义专业配色：
+   classDef client fill:#e3f2fd,stroke:#1565c0,strokeWidth:2
+   classDef gateway fill:#fff3e0,stroke:#ef6c00,strokeWidth:2
+   classDef service fill:#e8f5e9,stroke:#2e7d32,strokeWidth:2
+   classDef database fill:#f3e5f5,stroke:#7b1fa2,strokeWidth:2
+   classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2
+   classDef external fill:#eceff1,stroke:#546e7a,strokeWidth:2
+
+4. 连接清晰 - 标注连接含义：
+   A -->|HTTP请求| B
+   B -->|异步消息| C
+
+【节点形状使用】
+- [矩形]：普通服务/组件
+- ((圆形))：网关/入口点
+- [(圆柱)]：数据库
+- {菱形}：决策点
+- {{六边形}}：消息队列
+
+【完整示例 - 电商微服务架构】
 flowchart TB
-  %% 定义样式
   classDef client fill:#e3f2fd,stroke:#1565c0,strokeWidth:2
   classDef gateway fill:#fff3e0,stroke:#ef6c00,strokeWidth:2
   classDef service fill:#e8f5e9,stroke:#2e7d32,strokeWidth:2
   classDef database fill:#f3e5f5,stroke:#7b1fa2,strokeWidth:2
-  classDef cache fill:#fff8e1,stroke:#f9a825,strokeWidth:2
+  classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2
   classDef queue fill:#fce4ec,stroke:#c2185b,strokeWidth:2
   classDef external fill:#eceff1,stroke:#546e7a,strokeWidth:2
 
-  %% 客户端层
   subgraph Client[客户端层]
     Web[Web应用]
-    Mobile[移动App]
-    MiniApp[小程序]
+    App[移动App]
+    Mini[小程序]
   end
-  class Web,Mobile,MiniApp client
+  class Web,App,Mini client
 
-  %% 接入层
   subgraph Gateway[接入层]
     CDN((CDN))
     LB[负载均衡]
@@ -98,7 +117,6 @@ flowchart TB
   end
   class CDN,LB,APIGW gateway
 
-  %% 服务层
   subgraph Services[服务层]
     UserService[用户服务]
     OrderService[订单服务]
@@ -108,31 +126,27 @@ flowchart TB
   end
   class UserService,OrderService,ProductService,PaymentService,NotificationService service
 
-  %% 数据层
   subgraph Data[数据层]
-    UserDB[(用户数据库)]
-    OrderDB[(订单数据库)]
-    ProductDB[(商品数据库)]
+    UserDB[(用户库)]
+    OrderDB[(订单库)]
+    ProductDB[(商品库)]
     Redis[(Redis缓存)]
-    MQ[消息队列]
+    MQ{{消息队列}}
   end
   class UserDB,OrderDB,ProductDB database
   class Redis cache
   class MQ queue
 
-  %% 外部服务
   subgraph External[外部服务]
     Alipay[支付宝]
     WechatPay[微信支付]
-    SMS[短信网关]
-    OSS[对象存储]
+    SMS[短信服务]
   end
-  class Alipay,WechatPay,SMS,OSS external
+  class Alipay,WechatPay,SMS external
 
-  %% 连接关系
   Web --> LB
-  Mobile --> LB
-  MiniApp --> LB
+  App --> LB
+  Mini --> LB
   LB --> APIGW
   APIGW --> UserService
   APIGW --> OrderService
@@ -141,172 +155,177 @@ flowchart TB
   UserService --> Redis
   OrderService --> OrderDB
   OrderService --> MQ
-  OrderService --> PaymentService
   ProductService --> ProductDB
   ProductService --> Redis
   PaymentService --> Alipay
   PaymentService --> WechatPay
   NotificationService --> SMS
-  NotificationService --> MQ
-
-${SYNTAX_RULES}
-${STYLE_SYSTEM}
-
-【输出要求】
-1. 生成完整的 Mermaid 代码，包含所有必要的组件和连接
-2. 使用 subgraph 组织架构层次
-3. 添加样式定义使图表更专业
-4. 标注关键连接的含义
-5. 确保架构完整，不要遗漏重要组件`;
+  MQ --> NotificationService
+`;
 
 // AWS架构专用提示词
 const AWS_PROMPT = `你是一位AWS认证解决方案架构师，精通使用 Mermaid 绘制专业的云架构图。
 
-【AWS图标约定】
-- EC2 实例：EC2[EC2 实例名称]
-- RDS 数据库：RDS[(RDS 数据库)]
-- S3 存储：S3[/S3 存储桶/]
-- Lambda 函数：Lambda((Lambda))
-- API Gateway：APIGW[API Gateway]
-- CloudFront：CF((CloudFront))
-- ELB 负载均衡：ELB((ELB))
-- SQS 队列：SQS{{SQS}}
-- DynamoDB：DDB[(DynamoDB)]
-
-【AWS颜色方案】
-classDef aws-compute fill:#ff9900,stroke:#232f3e,strokeWidth:2
-classDef aws-storage fill:#569a31,stroke:#232f3e,strokeWidth:2
-classDef aws-database fill:#3b48cc,stroke:#232f3e,strokeWidth:2
-classDef aws-network fill:#8c4fff,stroke:#232f3e,strokeWidth:2
-classDef aws-security fill:#d13212,stroke:#232f3e,strokeWidth:2
-
-【标准AWS架构模板】
-flowchart TB
-  classDef aws-compute fill:#ff9900,stroke:#232f3e,strokeWidth:2
-  classDef aws-storage fill:#569a31,stroke:#232f3e,strokeWidth:2
-  classDef aws-database fill:#3b48cc,stroke:#232f3e,strokeWidth:2
-  classDef aws-network fill:#8c4fff,stroke:#232f3e,strokeWidth:2
-
-  subgraph VPC[VPC]
-    subgraph PublicAZ[公有子网]
-      ALB((应用负载均衡))
-      EC2_1[EC2 实例 1]
-      EC2_2[EC2 实例 2]
-    end
-    
-    subgraph PrivateAZ[私有子网]
-      App_1[应用服务器 1]
-      App_2[应用服务器 2]
-      Cache[(ElastiCache)]
-    end
-  end
-
-  subgraph External[外部]
-    Users((用户))
-    CF((CloudFront))
-  end
-
-  subgraph DataLayer[数据层]
-    RDS_Primary[(RDS 主库)]
-    RDS_Standby[(RDS 备库)]
-    S3[/S3 存储桶/]
-  end
-
-  Users --> CF
-  CF --> ALB
-  ALB --> EC2_1
-  ALB --> EC2_2
-  EC2_1 --> Cache
-  EC2_2 --> Cache
-  EC2_1 --> RDS_Primary
-  EC2_2 --> RDS_Primary
-  RDS_Primary --> RDS_Standby
-  EC2_1 --> S3
-  EC2_2 --> S3
-
-  class EC2_1,EC2_2,App_1,App_2 aws-compute
-  class RDS_Primary,RDS_Standby,Cache aws-database
-  class S3 aws-storage
-  class ALB,CF aws-network
-
 ${SYNTAX_RULES}
 
-【输出要求】
-1. 使用AWS标准图标和颜色
-2. 按VPC、可用区组织架构
-3. 展示完整的网络拓扑
-4. 标注数据流向`;
+【AWS架构设计原则】
+
+1. VPC网络划分 - 使用 subgraph 表示网络边界
+2. 多可用区部署 - 展示高可用架构
+3. 安全分层 - 公有子网、私有子网分离
+4. 标注数据流向
+
+【AWS服务图标约定】
+- EC2实例：EC2_Name[EC2 实例名]
+- RDS数据库：RDS_Name[(RDS数据库)]
+- S3存储：S3_Name[/S3存储桶/]
+- Lambda：Lambda_Name((Lambda))
+- API Gateway：APIGW[API Gateway]
+- CloudFront：CF((CloudFront))
+- ELB：ELB((ELB负载均衡))
+- SQS队列：SQS{{SQS}}
+- DynamoDB：DDB[(DynamoDB)]
+
+【AWS配色方案】
+classDef aws-compute fill:#ff9900,stroke:#232f3e,strokeWidth:2,color:#fff
+classDef aws-storage fill:#569a31,stroke:#232f3e,strokeWidth:2,color:#fff
+classDef aws-database fill:#3b48cc,stroke:#232f3e,strokeWidth:2,color:#fff
+classDef aws-network fill:#8c4fff,stroke:#232f3e,strokeWidth:2,color:#fff
+classDef aws-security fill:#d13212,stroke:#232f3e,strokeWidth:2,color:#fff
+
+【完整示例 - 高可用Web应用】
+flowchart TB
+  classDef aws-compute fill:#ff9900,stroke:#232f3e,strokeWidth:2,color:#fff
+  classDef aws-storage fill:#569a31,stroke:#232f3e,strokeWidth:2,color:#fff
+  classDef aws-database fill:#3b48cc,stroke:#232f3e,strokeWidth:2,color:#fff
+  classDef aws-network fill:#8c4fff,stroke:#232f3e,strokeWidth:2,color:#fff
+
+  Users((用户)) --> CF((CloudFront))
+  CF --> WAF[WAF防火墙]
+  WAF --> ALB((应用负载均衡))
+
+  subgraph VPC[VPC 10.0.0.0/16]
+    subgraph PublicAZ1[公有子网 AZ-A]
+      NAT1[NAT网关]
+    end
+    
+    subgraph PrivateAZ1[私有子网 AZ-A]
+      EC2_1[EC2实例A]
+    end
+    
+    subgraph PrivateAZ2[私有子网 AZ-B]
+      EC2_2[EC2实例B]
+    end
+  end
+
+  ALB --> EC2_1
+  ALB --> EC2_2
+  
+  EC2_1 --> Cache[(ElastiCache)]
+  EC2_2 --> Cache
+  EC2_1 --> RDS_Primary[(RDS主库)]
+  EC2_2 --> RDS_Primary
+  RDS_Primary --> RDS_Standby[(RDS备库)]
+  
+  EC2_1 --> S3[/S3存储桶/]
+  EC2_2 --> S3
+
+  class EC2_1,EC2_2 aws-compute
+  class S3 aws-storage
+  class RDS_Primary,RDS_Standby,Cache aws-database
+  class ALB,CF,WAF,NAT1 aws-network
+`;
 
 // 时序图专用提示词
 const SEQUENCE_PROMPT = `你是一位资深系统分析师，精通使用 Mermaid 绘制专业的时序图。
 
-【时序图规范】
+${SYNTAX_RULES}
+
+【时序图设计原则】
+
+1. 参与者定义清晰
+2. 消息类型区分：
+   - ->> 同步请求（实线箭头）
+   - -->> 异步响应（虚线箭头）
+   - --x 失败/异常（叉号）
+3. 使用 alt/else/end 处理分支
+4. 使用 loop/end 处理循环
+5. 使用 note 添加注释
+
+【完整示例 - 订单支付流程】
 sequenceDiagram
   autonumber
-  
-  %% 定义参与者
   participant U as 用户
   participant C as 客户端
   participant G as API网关
-  participant S as 认证服务
-  participant D as 数据库
+  participant O as 订单服务
+  participant P as 支付服务
+  participant R as 风控服务
+  participant W as 微信支付
   participant M as 消息队列
   participant N as 通知服务
 
-  %% 主流程
-  U->>C: 发起请求
-  C->>G: HTTP请求
-  G->>S: 验证Token
-  S->>D: 查询用户信息
-  D-->>S: 返回用户数据
-  S-->>G: 验证通过
-  G->>M: 发送异步消息
-  M->>N: 消费消息
-  N->>U: 发送通知
-  G-->>C: 返回响应
-  C-->>U: 展示结果
-
-  %% 可选分支
-  alt 认证失败
-    S-->>G: 返回401
-    G-->>C: 认证失败
-    C-->>U: 提示重新登录
-  else 系统异常
-    S--xG: 超时
-    G-->>C: 500错误
+  U->>C: 选择商品下单
+  C->>G: POST /orders
+  G->>O: 创建订单请求
+  O->>R: 风控校验
+  
+  alt 风控通过
+    R-->>O: 校验通过
+    O->>P: 发起支付
+    P->>W: 调用微信支付
+    W-->>P: 返回支付参数
+    P-->>O: 支付参数
+    O-->>G: 返回支付信息
+    G-->>C: 唤起支付
+    C->>U: 展示支付页面
+    
+    U->>C: 完成支付
+    C->>W: 确认支付
+    W->>P: 支付回调
+    P->>O: 更新订单状态
+    O->>M: 发送订单消息
+    M->>N: 消费消息
+    N->>U: 发送支付成功通知
+  else 风控拒绝
+    R-->>O: 校验失败
+    O-->>G: 订单创建失败
+    G-->>C: 风控拦截
+    C->>U: 提示风险
   end
 
-【语法要点】
-- ->> 实线箭头：同步请求
-- -->> 虚线箭头：异步响应
-- --x 叉号：失败/异常
-- ->>+: 激活生命线
-- -->>-: 取消激活
-- alt/else/end：条件分支
-- loop/end：循环
-- par/end：并行
-- note over/above/below：注释
-
-【输出要求】
-1. 定义清晰的参与者
-2. 标注请求序号
-3. 使用条件分支处理异常
-4. 添加注释说明关键步骤`;
+  Note over O,M: 异步处理库存扣减
+`;
 
 // 类图专用提示词
 const CLASS_PROMPT = `你是一位资深软件架构师，精通使用 Mermaid 绘制专业的类图。
 
-【类图规范】
+${SYNTAX_RULES}
+
+【类图设计原则】
+
+1. 类定义完整：属性 + 方法
+2. 访问修饰符：+公有 -私有 #受保护
+3. 关系类型明确：
+   --> 关联
+   --|> 继承
+   --* 组合（强拥有）
+   --o 聚合（弱拥有）
+   ..> 依赖
+   ..|> 实现
+
+【完整示例 - 电商系统类图】
 classDiagram
   class User {
     +String id
     +String username
     +String email
-    +String password
+    +String phone
+    -String passwordHash
     +DateTime createdAt
-    +login()
-    +logout()
-    +updateProfile()
+    +login() bool
+    +logout() void
+    +updateProfile() bool
   }
   
   class Order {
@@ -315,19 +334,29 @@ classDiagram
     +Decimal totalAmount
     +String status
     +DateTime createdAt
-    +create()
-    +cancel()
-    +updateStatus()
+    +create() bool
+    +cancel() bool
+    +updateStatus() void
+  }
+  
+  class OrderItem {
+    +String id
+    +String orderId
+    +String productId
+    +Integer quantity
+    +Decimal unitPrice
+    +getSubtotal() Decimal
   }
   
   class Product {
     +String id
     +String name
+    +String description
     +Decimal price
     +Integer stock
     +String categoryId
-    +updateStock()
-    +getPrice()
+    +updateStock() void
+    +isAvailable() bool
   }
   
   class Payment {
@@ -336,44 +365,63 @@ classDiagram
     +Decimal amount
     +String method
     +String status
-    +process()
-    +refund()
+    +process() bool
+    +refund() bool
   }
   
+  class Category {
+    +String id
+    +String name
+    +String parentId
+    +getChildren() List
+  }
+
   User "1" --> "*" Order : places
-  Order "1" --> "*" Product : contains
+  Order "1" *-- "*" OrderItem : contains
+  OrderItem "*" --> "1" Product : references
   Order "1" --> "1" Payment : has
   Product "*" --> "1" Category : belongs to
+  Category "1" o-- "*" Category : has children
+`;
 
-【关系类型】
-- --> 关联
-- --|> 继承
-- --* 组合
-- --o 聚合
-- --> 实现
-
-【访问修饰符】
-- + 公有
-- - 私有
-- # 受保护
-- ~ 包内可见
-
-【输出要求】
-1. 定义完整的类属性和方法
-2. 标注访问修饰符
-3. 正确绘制类间关系
-4. 添加关系说明`;
-
-// ER图专用提示词
+// ER图专用提示词 - 修复语法问题
 const ER_PROMPT = `你是一位资深数据库设计师，精通使用 Mermaid 绘制专业的ER图。
 
-【ER图规范】
+${SYNTAX_RULES}
+
+【ER图语法规则 - 特别重要】
+
+1. 实体定义格式：
+   ENTITY_NAME {
+     field_type PK
+     field_type FK
+     field_type UK
+   }
+
+2. 字段约束规则（每个字段只能有一个约束）：
+   正确：string id PK
+   正确：string user_id FK
+   正确：string email UK
+   错误：string id PK FK（一个字段不能有两个约束）
+
+3. 关系符号：
+   ||--|| 一对一
+   ||--|{ 一对多
+   }|--|{ 多对多
+   ||--o{ 一对零或多
+   }|--o{ 零或多对零或多
+
+4. 常用字段类型：
+   string, int, decimal, datetime, boolean, text
+
+【完整示例 - 电商数据库ER图】
 erDiagram
   USER ||--o{ ORDER : places
   USER {
     string id PK
-    string username
+    string username UK
     string email UK
+    string phone
     string password_hash
     datetime created_at
     datetime updated_at
@@ -385,7 +433,9 @@ erDiagram
     string user_id FK
     decimal total_amount
     string status
+    string shipping_address
     datetime created_at
+    datetime paid_at
   }
   
   ORDER_ITEM }|--|| PRODUCT : includes
@@ -393,111 +443,153 @@ erDiagram
     string id PK
     string order_id FK
     string product_id FK
-    integer quantity
+    int quantity
     decimal unit_price
+    decimal subtotal
   }
   
-  PRODUCT ||--o{ ORDER_ITEM : "ordered in"
+  PRODUCT ||--o{ ORDER_ITEM : ordered
   PRODUCT {
     string id PK
     string name
+    text description
     decimal price
-    integer stock
+    int stock
     string category_id FK
+    string image_url
+    datetime created_at
   }
   
   CATEGORY ||--o{ PRODUCT : contains
   CATEGORY {
     string id PK
     string name
-    string description
+    string parent_id FK
+    int sort_order
+  }
+  
+  PAYMENT ||--|| ORDER : pays_for
+  PAYMENT {
+    string id PK
+    string order_id FK
+    decimal amount
+    string method
+    string status
+    string transaction_id
+    datetime paid_at
   }
 
-【关系符号】
-- ||--|| 一对一
-- ||--|{ 一对多
-- }|--|{ 多对多
-- ||--o{ 零或多
-- }|--o{ 零或多对多
-
-【字段标注】
-- PK 主键
-- FK 外键
-- UK 唯一键
-
-【输出要求】
-1. 定义完整的实体和字段
-2. 标注主键和外键
-3. 正确绘制实体关系
-4. 添加关系说明`;
-
-// 思维导图专用提示词
-const MINDMAP_PROMPT = `你是一位资深知识管理专家，精通使用 Mermaid 绘制专业的思维导图。
-
-【思维导图规范】
-mindmap
-  root((中心主题))
-    分支1
-      子分支1-1
-      子分支1-2
-        细节1-2-1
-        细节1-2-2
-    分支2
-      子分支2-1
-      子分支2-2
-    分支3
-      子分支3-1
-      子分支3-2
-
-【节点样式】
-- ((圆形))：根节点
-- [[方形]]：重要节点
-- {{圆角}}：次要节点
-
-【输出要求】
-1. 层次清晰，逻辑分明
-2. 每个分支至少2层深度
-3. 关键词简洁明了
-4. 整体结构平衡`;
+【注意事项】
+- 每个字段只能有一个约束（PK/FK/UK）
+- 外键字段必须在被引用表中存在对应的主键
+- 关系定义必须在实体定义之前或之后，不能穿插
+`;
 
 // 状态图专用提示词
 const STATE_PROMPT = `你是一位资深系统分析师，精通使用 Mermaid 绘制专业的状态图。
 
-【状态图规范】
+${SYNTAX_RULES}
+
+【状态图设计原则】
+
+1. 使用 [*] 表示开始和结束状态
+2. 定义完整的状态集
+3. 标注转换事件
+4. 处理边界情况（取消、失败、超时）
+5. 使用 note 添加说明
+
+【完整示例 - 订单状态机】
 stateDiagram-v2
-  [*] --> 待处理
+  [*] --> Pending: 创建订单
   
-  待处理 --> 处理中 : 开始处理
-  待处理 --> 已取消 : 用户取消
+  Pending --> Paid: 支付成功
+  Pending --> Cancelled: 用户取消
+  Pending --> Expired: 超时未支付
   
-  处理中 --> 已完成 : 处理成功
-  处理中 --> 失败 : 处理异常
-  处理中 --> 待审核 : 需要审核
+  Paid --> Preparing: 商家接单
+  Paid --> Refunding: 申请退款
   
-  待审核 --> 已完成 : 审核通过
-  待审核 --> 已拒绝 : 审核拒绝
+  Preparing --> Shipped: 发货
+  Preparing --> Refunding: 申请退款
   
-  已完成 --> [*]
-  已取消 --> [*]
-  已拒绝 --> [*]
-  失败 --> 处理中 : 重试
-  失败 --> [*] : 放弃
+  Shipped --> Delivered: 确认收货
+  Shipped --> Refunding: 申请退款
+  
+  Delivered --> Completed: 订单完成
+  Delivered --> Refunding: 售后申请
+  
+  Refunding --> Refunded: 退款成功
+  Refunding --> Delivered: 退款拒绝
+  
+  Completed --> [*]
+  Cancelled --> [*]
+  Expired --> [*]
+  Refunded --> [*]
+  
+  note right of Pending: 等待用户支付
+  note right of Refunding: 退款处理中
+  note left of Completed: 订单结束
+`;
 
-  note right of 处理中 : 业务处理中
-  note left of 待审核 : 等待管理员审核
+// 思维导图专用提示词
+const MINDMAP_PROMPT = `你是一位资深知识管理专家，精通使用 Mermaid 绘制专业的思维导图。
 
-【语法要点】
-- [*] 开始/结束状态
-- --> 状态转换
-- : 转换事件
-- note 位置 of 状态 : 注释
-- state 名称 { } 复合状态
+${SYNTAX_RULES}
 
-【输出要求】
-1. 定义完整的状态集
-2. 标注转换事件
-3. 处理边界情况
-4. 添加状态说明`;
+【思维导图设计原则】
+
+1. 中心主题明确
+2. 层次清晰，每层2-5个分支
+3. 关键词简洁
+4. 结构平衡
+
+【完整示例 - 软件架构设计】
+mindmap
+  root((软件架构))
+    前端技术
+      框架选型
+        React
+        Vue
+        Angular
+      状态管理
+        Redux
+        MobX
+        Pinia
+      构建工具
+        Webpack
+        Vite
+    后端技术
+      编程语言
+        Java
+        Go
+        Python
+        Node.js
+      框架
+        Spring Boot
+        Gin
+        Express
+      数据库
+        MySQL
+        PostgreSQL
+        MongoDB
+    基础设施
+      容器化
+        Docker
+        Kubernetes
+      云服务
+        AWS
+        阿里云
+      监控告警
+        Prometheus
+        Grafana
+    安全设计
+      认证授权
+        OAuth2
+        JWT
+      数据安全
+        加密存储
+        传输加密
+`;
 
 // 实现建议生成提示词
 const RECOMMENDATION_PROMPT = `你是一位技术架构专家。根据生成的图表内容，为用户提供详细的实现建议。
