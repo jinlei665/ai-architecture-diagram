@@ -85,6 +85,7 @@ function isCodeComplete(code: string): boolean {
 function sanitizeMermaidCode(code: string): string {
   console.log("Original code length:", code.length);
   console.log("Original code preview:", code.substring(0, 200));
+  console.log("Original code has literal backslash-n:", code.includes('\\n'));
   
   let cleanCode = code.trim();
   
@@ -113,21 +114,27 @@ function sanitizeMermaidCode(code: string): string {
     cleanCode = cleanCode.slice(0, endBlockIndex).trim();
   }
   
+  // ===== 关键修复：处理字面上的 \n 字符串 =====
+  // LLM 可能生成 "\\n" 而不是真正的换行符
+  if (cleanCode.includes('\\n')) {
+    console.log("Converting literal \\n to actual newlines");
+    cleanCode = cleanCode.replace(/\\n/g, '\n');
+  }
+  
   // ===== 关键修复：确保代码有正确的换行符 =====
-  // 检测是否缺少必要的换行符（检测关键字后面是否有换行）
-  const hasProperLineBreaks = cleanCode.includes('\n  ') || 
-                               cleanCode.includes('\n\t') ||
-                               cleanCode.includes('\nclassDef') ||
-                               cleanCode.includes('\nsubgraph');
-  
-  // 如果检测到多个关键字但缺少换行符，添加换行
-  const keywordCount = (cleanCode.match(/\b(classDef|subgraph|class\s+\w)\b/g) || []).length;
   const newlineCount = (cleanCode.match(/\n/g) || []).length;
+  const keywordCount = (cleanCode.match(/\b(classDef|subgraph|class\s+\w)\b/g) || []).length;
   
-  console.log("Keyword count:", keywordCount, "Newline count:", newlineCount, "Has proper breaks:", hasProperLineBreaks);
+  console.log("Keyword count:", keywordCount, "Newline count:", newlineCount);
   
-  // 如果关键字数量多于换行符数量，或者代码明显缺少换行
-  if (keywordCount > newlineCount || (cleanCode.length > 100 && newlineCount < 3)) {
+  // 检测是否缺少必要的换行符（代码明显缺少换行）
+  const needsLineBreaks = cleanCode.length > 100 && (
+    newlineCount < 5 || 
+    keywordCount > newlineCount ||
+    !cleanCode.includes('\n  ')
+  );
+  
+  if (needsLineBreaks) {
     console.log("Code needs line breaks, adding them...");
     
     // 在关键位置添加换行符
@@ -142,20 +149,22 @@ function sanitizeMermaidCode(code: string): string {
       .replace(/\s+(subgraph\s)/g, '\n  $1')
       // 在独立的 end 前添加换行
       .replace(/\s+(end\s*$)/gm, '\n  end\n')
-      // 在节点连接语句前添加换行（匹配 Word[xxx] 或 Word --> 等模式）
+      // 在节点连接语句前添加换行
       .replace(/\s+(\w+\s*(-->|-->>|---|->>|->|\.\.>|==>|<-->))/g, '\n  $1')
-      // 在节点定义前添加换行（匹配 Word[xxx] 模式，但不在已有行首的）
+      // 在节点定义前添加换行
       .replace(/([^\n])(\s+)(\w+\[)/g, '$1\n  $3')
       // 修复可能的多余换行
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     
-    console.log("After adding line breaks, new code length:", cleanCode.length);
     console.log("After adding line breaks, line count:", cleanCode.split('\n').length);
-    console.log("Preview after cleanup:", cleanCode.substring(0, 500));
   }
   
-  // 移除 markdown 标题和其他格式（如 ### 标题）
+  // 输出处理后的代码预览（显示换行符）
+  console.log("Processed code first 500 chars with visible newlines:", 
+    cleanCode.substring(0, 500).replace(/\n/g, '⏎\n'));
+  
+  // 移除 markdown 标题和其他格式
   const originalLines = cleanCode.split("\n");
   const cleanLines: string[] = [];
   let inDiagram = false;
@@ -168,7 +177,6 @@ function sanitizeMermaidCode(code: string): string {
       trimmedLine.startsWith(keyword.toLowerCase()) ||
       trimmedLine.includes(keyword.toLowerCase() + " ")
     )) {
-      // 提取图表类型
       for (const keyword of DIAGRAM_KEYWORDS) {
         if (trimmedLine.includes(keyword.toLowerCase())) {
           detectedDiagramType = keyword.toLowerCase();
@@ -194,14 +202,13 @@ function sanitizeMermaidCode(code: string): string {
     
     // 如果在图表内，保留该行
     if (inDiagram) {
-      // 跳过纯 Markdown 格式的行（标题、列表等）
+      // 跳过纯 Markdown 格式的行
       if (trimmedLine.startsWith("#") && !trimmedLine.includes("classDef")) {
         continue;
       }
       if (trimmedLine.startsWith("###") || trimmedLine.startsWith("**")) {
         continue;
       }
-      // 跳过空行后的说明文字
       if (trimmedLine.startsWith("1.") || trimmedLine.startsWith("- ")) {
         continue;
       }
