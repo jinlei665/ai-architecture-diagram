@@ -81,21 +81,28 @@ function isCodeComplete(code: string): boolean {
   return true;
 }
 
-// 清理和修复 Mermaid 代码
+// 清理和修复 Mermaid代码
 function sanitizeMermaidCode(code: string): string {
-  console.log("Original code length:", code.length);
-  console.log("Original code preview:", code.substring(0, 200));
-  console.log("Original code has literal backslash-n:", code.includes('\\n'));
+  console.log("=== sanitizeMermaidCode START ===");
+  console.log("Input code length:", code.length);
+  console.log("Input code has literal backslash-n:", code.includes('\\n'));
+  console.log("Input code newline count:", (code.match(/\n/g) || []).length);
+  console.log("Input code first 300 chars:", code.substring(0, 300));
   
   let cleanCode = code.trim();
+  
+  console.log("After trim - newline count:", (cleanCode.match(/\n/g) || []).length);
   
   // 首先尝试提取第一个完整的 mermaid 代码块
   // 模式: ```mermaid ... ``` 或 ``` ... ```
   const mermaidBlockMatch = cleanCode.match(/```(?:mermaid)?\s*([\s\S]*?)```/);
   if (mermaidBlockMatch) {
+    console.log("Matched code block, extracting content...");
     cleanCode = mermaidBlockMatch[1].trim();
+    console.log("After code block extraction - newline count:", (cleanCode.match(/\n/g) || []).length);
   } else {
     // 没有代码块标记，尝试移除开头和结尾的 ```
+    console.log("No code block markers found, removing ``` markers...");
     if (cleanCode.startsWith("```mermaid")) {
       cleanCode = cleanCode.slice(10);
     } else if (cleanCode.startsWith("```")) {
@@ -106,12 +113,15 @@ function sanitizeMermaidCode(code: string): string {
       cleanCode = cleanCode.slice(0, -3);
     }
     cleanCode = cleanCode.trim();
+    console.log("After ``` removal - newline count:", (cleanCode.match(/\n/g) || []).length);
   }
   
   // 如果代码中有 ``` 标记，截取到第一个 ``` 之前的内容
   const endBlockIndex = cleanCode.indexOf("```");
   if (endBlockIndex !== -1) {
+    console.log("Found additional ``` marker at index", endBlockIndex);
     cleanCode = cleanCode.slice(0, endBlockIndex).trim();
+    console.log("After truncation - newline count:", (cleanCode.match(/\n/g) || []).length);
   }
   
   // ===== 关键修复：处理字面上的 \n 字符串 =====
@@ -119,6 +129,7 @@ function sanitizeMermaidCode(code: string): string {
   if (cleanCode.includes('\\n')) {
     console.log("Converting literal \\n to actual newlines");
     cleanCode = cleanCode.replace(/\\n/g, '\n');
+    console.log("After \\n conversion - newline count:", (cleanCode.match(/\n/g) || []).length);
   }
   
   // ===== 关键修复：确保代码有正确的换行符 =====
@@ -635,6 +646,12 @@ function sanitizeMermaidCode(code: string): string {
       }
     }
   }
+  
+  console.log("=== sanitizeMermaidCode END ===");
+  console.log("Final code length:", cleanCode.length);
+  console.log("Final newline count:", (cleanCode.match(/\n/g) || []).length);
+  console.log("Final code line count:", cleanCode.split('\n').length);
+  console.log("Final code first 500 chars:\n", cleanCode.substring(0, 500));
   
   return cleanCode;
 }
