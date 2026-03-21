@@ -236,6 +236,39 @@ function sanitizeMermaidCode(code: string): string {
     return line;
   }).filter(l => l.trim()).join("\n");
   
+  // 修复时序图中不完整的消息语句（如 `A->>B:` 后面没有内容）
+  if (cleanCode.toLowerCase().includes("sequencediagram")) {
+    cleanCode = cleanCode.split("\n").map(line => {
+      const trimmed = line.trim();
+      
+      // 检测不完整的消息语句：以箭头操作符结尾但没有消息内容
+      // 如：A->>B: 或 A-->>B: 后面为空
+      if (/(->>|-->>|--x|->|-->)\s*:\s*$/.test(trimmed)) {
+        return ""; // 删除不完整的消息行
+      }
+      
+      // 检测只有箭头没有目标的情况
+      if (/(->>|-->>|--x|->|-->)\s*$/.test(trimmed)) {
+        return "";
+      }
+      
+      return line;
+    }).filter(l => l.trim()).join("\n");
+  }
+  
+  // 修复不完整的 class 语句（如 `class A,B,` 后面换行）
+  cleanCode = cleanCode.split("\n").map(line => {
+    const trimmed = line.trim();
+    
+    // 检测以逗号结尾的 class 语句
+    if (trimmed.startsWith("class ") && trimmed.endsWith(",")) {
+      // 删除行尾的逗号
+      return line.replace(/,\s*$/, "");
+    }
+    
+    return line;
+  }).join("\n");
+  
   // 修复不完整的连接语句（如 `A -->` 或 `A -->|text` 后面没有节点）
   cleanCode = cleanCode.split("\n").map(line => {
     const trimmed = line.trim();
@@ -270,6 +303,21 @@ function sanitizeMermaidCode(code: string): string {
   if (subgraphCount > endCount) {
     for (let i = 0; i < subgraphCount - endCount; i++) {
       cleanCode += "\nend";
+    }
+  }
+  
+  // 修复 alt/loop/end 配对（时序图）
+  if (cleanCode.toLowerCase().includes("sequencediagram")) {
+    const altCount = (cleanCode.match(/\balt\b/gi) || []).length;
+    const loopCount = (cleanCode.match(/\bloop\b/gi) || []).length;
+    const optCount = (cleanCode.match(/\bopt\b/gi) || []).length;
+    const endCountSeq = (cleanCode.match(/\bend\b/gi) || []).length;
+    
+    const neededEnds = altCount + loopCount + optCount;
+    if (neededEnds > endCountSeq) {
+      for (let i = 0; i < neededEnds - endCountSeq; i++) {
+        cleanCode += "\nend";
+      }
     }
   }
   
