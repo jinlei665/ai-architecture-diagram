@@ -734,33 +734,31 @@ export function MermaidRenderer({
 
       // 尝试渲染
       let svg: string;
-      try {
-        const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const result = await mermaid.render(uniqueId, cleanCode);
-        svg = result.svg;
-      } catch (renderError) {
-        // 第一次渲染失败，尝试更激进的清理
-        console.warn("First render attempt failed, trying aggressive cleanup...");
-        
-        // 更激进的清理：移除所有包含逗号的节点文本中的逗号后的内容
-        cleanCode = cleanCode.split("\n").map(line => {
-          // 匹配节点定义：NodeID[text] 或 NodeID[text,...]
-          return line.replace(/(\w+)\[([^\],]+),[^\]]*\]/g, '$1[$2]');
-        }).join("\n");
-        
-        // 再次尝试渲染
+      let renderAttempts = 0;
+      const maxAttempts = 3;
+      
+      while (renderAttempts < maxAttempts) {
         try {
           const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           const result = await mermaid.render(uniqueId, cleanCode);
           svg = result.svg;
-        } catch (secondError) {
-          throw renderError; // 抛出原始错误
+          break; // 成功，退出循环
+        } catch (renderError) {
+          renderAttempts++;
+          console.warn(`Render attempt ${renderAttempts} failed, trying cleanup...`);
+          
+          if (renderAttempts >= maxAttempts) {
+            throw renderError;
+          }
+          
+          // 根据尝试次数应用不同的清理策略
+          cleanCode = applyAggressiveCleanup(cleanCode, renderAttempts);
         }
       }
 
       lastRenderedCodeRef.current = code;
 
-      let processedSvg = svg;
+      let processedSvg = svg!;
       
       // 添加动画类
       if (animated) {
@@ -807,6 +805,41 @@ export function MermaidRenderer({
       setError(errorMessage);
     }
   }, [code, animated]);
+  
+  // 激进清理策略
+  function applyAggressiveCleanup(code: string, attempt: number): string {
+    let cleanCode = code;
+    
+    if (attempt === 1) {
+      // 第一次失败：移除逗号后的内容
+      cleanCode = cleanCode.split("\n").map(line => {
+        return line.replace(/(\w+)\[([^\],]+),[^\]]*\]/g, '$1[$2]');
+      }).join("\n");
+    } else if (attempt === 2) {
+      // 第二次失败：更激进的清理
+      // 1. 移除所有 classDef 和 class 语句
+      cleanCode = cleanCode.split("\n").filter(line => {
+        const trimmed = line.trim();
+        return !trimmed.startsWith("classDef ") && !trimmed.startsWith("class ");
+      }).join("\n");
+      
+      // 2. 简化节点定义
+      cleanCode = cleanCode.split("\n").map(line => {
+        // 移除节点文本中的所有特殊字符
+        return line.replace(/(\w+)\[([^\]]+)\]/g, (match, id, text) => {
+          const simplified = text.replace(/[,\(\)\{\}<>]/g, ' ').trim();
+          return `${id}[${simplified}]`;
+        });
+      }).join("\n");
+      
+      // 3. 移除空行
+      cleanCode = cleanCode.split("\n").filter(l => l.trim()).join("\n");
+    }
+    
+    return cleanCode;
+  }
+
+  // 验证 subgraph/end 配对
 
   // 加载状态
   if (isLoading && !svgContent) {
