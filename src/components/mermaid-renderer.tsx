@@ -84,6 +84,7 @@ function isCodeComplete(code: string): boolean {
 // 清理和修复 Mermaid 代码
 function sanitizeMermaidCode(code: string): string {
   console.log("Original code length:", code.length);
+  console.log("Original code preview:", code.substring(0, 200));
   
   let cleanCode = code.trim();
   
@@ -110,6 +111,35 @@ function sanitizeMermaidCode(code: string): string {
   const endBlockIndex = cleanCode.indexOf("```");
   if (endBlockIndex !== -1) {
     cleanCode = cleanCode.slice(0, endBlockIndex).trim();
+  }
+  
+  // ===== 关键修复：确保代码有正确的换行符 =====
+  // 检测是否所有内容都在一行（没有换行符或只有很少的换行符）
+  const newlineCount = (cleanCode.match(/\n/g) || []).length;
+  const lineCount = cleanCode.split(/\n/).length;
+  
+  if (newlineCount < 5 && cleanCode.length > 500) {
+    console.log("Code appears to be on single line, adding line breaks...");
+    
+    // 在关键位置添加换行符
+    cleanCode = cleanCode
+      // 在图表类型声明后添加换行
+      .replace(/^(flowchart|graph)\s+(TB|TD|BT|LR|RL)\s*/i, '$1 $2\n')
+      // 在 classDef 前添加换行
+      .replace(/\s+(classDef\s)/g, '\n$1')
+      // 在 class 前添加换行（但不是 classDef）
+      .replace(/\s+(class\s+(?!\w))/g, '\n$1')
+      // 在 subgraph 前添加换行
+      .replace(/\s+(subgraph\s)/g, '\n$1')
+      // 在 end 前添加换行（独立的 end）
+      .replace(/\s+(end\s*$)/gm, '\nend\n')
+      // 在节点连接语句前添加换行（匹配 --> 等连接符）
+      .replace(/\s+(\w+\s*--)/g, '\n$1')
+      // 修复可能的多余换行
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    
+    console.log("After adding line breaks, line count:", cleanCode.split('\n').length);
   }
   
   // 移除 markdown 标题和其他格式（如 ### 标题）
@@ -160,11 +190,6 @@ function sanitizeMermaidCode(code: string): string {
       }
       // 跳过空行后的说明文字
       if (trimmedLine.startsWith("1.") || trimmedLine.startsWith("- ")) {
-        continue;
-      }
-      
-      // 跳过空行
-      if (!trimmedLine) {
         continue;
       }
       
