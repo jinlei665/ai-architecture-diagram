@@ -53,11 +53,28 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
+  // 如果最后一行以 | 结尾（不完整的连接标签），说明代码不完整
+  if (/\|[\s]*$/.test(lastLineTrimmed)) {
+    return false;
+  }
+  
+  // 如果最后一行以 & 结尾，说明代码不完整
+  if (/\&[\s]*$/.test(lastLineTrimmed)) {
+    return false;
+  }
+  
   // 对于 subgraph，检查是否有对应的 end
   const subgraphCount = (trimmed.match(/\bsubgraph\b/gi) || []).length;
   const endCount = (trimmed.match(/\bend\b/gi) || []).length;
   
   if (subgraphCount > endCount) {
+    return false;
+  }
+  
+  // 检查是否有未闭合的括号或引号
+  const openBrackets = (trimmed.match(/\[/g) || []).length;
+  const closeBrackets = (trimmed.match(/\]/g) || []).length;
+  if (openBrackets !== closeBrackets) {
     return false;
   }
   
@@ -68,18 +85,61 @@ function isCodeComplete(code: string): boolean {
 function sanitizeMermaidCode(code: string): string {
   let cleanCode = code.trim();
   
-  // 移除 markdown 代码块标记
-  if (cleanCode.startsWith("```mermaid")) {
-    cleanCode = cleanCode.slice(10);
-  } else if (cleanCode.startsWith("```")) {
-    cleanCode = cleanCode.slice(3);
+  // 首先尝试提取第一个完整的 mermaid 代码块
+  // 模式: ```mermaid ... ``` 或 ``` ... ```
+  const mermaidBlockMatch = cleanCode.match(/```(?:mermaid)?\s*([\s\S]*?)```/);
+  if (mermaidBlockMatch) {
+    cleanCode = mermaidBlockMatch[1].trim();
+  } else {
+    // 没有代码块标记，尝试移除开头和结尾的 ```
+    if (cleanCode.startsWith("```mermaid")) {
+      cleanCode = cleanCode.slice(10);
+    } else if (cleanCode.startsWith("```")) {
+      cleanCode = cleanCode.slice(3);
+    }
+    
+    if (cleanCode.endsWith("```")) {
+      cleanCode = cleanCode.slice(0, -3);
+    }
+    cleanCode = cleanCode.trim();
   }
   
-  if (cleanCode.endsWith("```")) {
-    cleanCode = cleanCode.slice(0, -3);
+  // 如果代码中有 ``` 标记，截取到第一个 ``` 之前的内容
+  const endBlockIndex = cleanCode.indexOf("```");
+  if (endBlockIndex !== -1) {
+    cleanCode = cleanCode.slice(0, endBlockIndex).trim();
   }
   
-  cleanCode = cleanCode.trim();
+  // 移除 markdown 标题和其他格式（如 ### 标题）
+  const lines = cleanCode.split("\n");
+  const cleanLines: string[] = [];
+  let inDiagram = false;
+  
+  for (const line of lines) {
+    const trimmedLine = line.trim();
+    
+    // 检测图表类型开始
+    if (DIAGRAM_KEYWORDS.some(keyword => 
+      trimmedLine.toLowerCase().startsWith(keyword.toLowerCase()) ||
+      trimmedLine.toLowerCase().includes(keyword.toLowerCase() + " ")
+    )) {
+      inDiagram = true;
+    }
+    
+    // 如果在图表内，保留该行
+    if (inDiagram) {
+      // 跳过纯 Markdown 格式的行（标题、列表等）
+      if (trimmedLine.startsWith("#") && !trimmedLine.includes("classDef")) {
+        continue;
+      }
+      if (trimmedLine.startsWith("###") || trimmedLine.startsWith("**")) {
+        continue;
+      }
+      cleanLines.push(line);
+    }
+  }
+  
+  cleanCode = cleanLines.join("\n").trim();
   
   // 移除 HTML 标签
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
@@ -92,6 +152,65 @@ function sanitizeMermaidCode(code: string): string {
     fixed = fixed.replace(/[<>{}|\\\/]/g, "");
     return `[${fixed}]`;
   });
+  
+  // 修复无效的 & 操作符用法
+  // Mermaid 的 & 只能用于连接语句中，如 A & B --> C
+  // 不能用于行尾或单独使用
+  
+  // 修复行尾的 &（删除或补全）
+  cleanCode = cleanCode.split("\n").map(line => {
+    const trimmed = line.trim();
+    
+    // 如果行以 & 结尾，尝试修复
+    if (trimmed.endsWith("&")) {
+      // 删除行尾的 &
+      return line.replace(/\s*&\s*$/, "");
+    }
+    
+    // 如果行只有 & 开头（孤立），删除整行
+    if (trimmed === "&" || trimmed.startsWith("& ") || trimmed.startsWith("&\t")) {
+      return "";
+    }
+    
+    return line;
+  }).filter(l => l.trim()).join("\n");
+  
+  // 修复不完整的连接语句（如 `A -->` 或 `A -->|text` 后面没有节点）
+  cleanCode = cleanCode.split("\n").map(line => {
+    const trimmed = line.trim();
+    
+    // 检测不完整的连接语句
+    const incompleteConnectors = [
+      /-->\s*$/,
+      /-->\s*\|[^|]*$/,
+      /-->\s*\|[^|]*\s*$/,
+      /->\s*$/,
+      /<-->\s*$/,
+      /==>\s*$/,
+      /-\.\->\s*$/,
+      /---\s*$/,
+    ];
+    
+    for (const pattern of incompleteConnectors) {
+      if (pattern.test(trimmed)) {
+        // 删除不完整的连接语句
+        return "";
+      }
+    }
+    
+    return line;
+  }).filter(l => l.trim()).join("\n");
+  
+  // 验证 subgraph/end 配对
+  const subgraphCount = (cleanCode.match(/\bsubgraph\b/gi) || []).length;
+  let endCount = (cleanCode.match(/\bend\b/gi) || []).length;
+  
+  // 如果缺少 end，添加缺失的
+  if (subgraphCount > endCount) {
+    for (let i = 0; i < subgraphCount - endCount; i++) {
+      cleanCode += "\nend";
+    }
+  }
   
   return cleanCode;
 }
