@@ -159,6 +159,28 @@ function sanitizeMermaidCode(code: string): string {
         continue;
       }
       
+      // 检查并跳过不完整的 classDef 语句
+      if (trimmedLine.startsWith("classDef ")) {
+        const classDefContent = trimmedLine.substring(9).trim();
+        // 必须有类名和样式定义
+        if (!classDefContent || !classDefContent.includes(":")) {
+          continue;
+        }
+        const parts = classDefContent.split(/\s+/);
+        if (parts.length < 2 || !parts[1].includes(":")) {
+          continue;
+        }
+      }
+      
+      // 检查并跳过不完整的 class 语句
+      if (trimmedLine.startsWith("class ")) {
+        const classContent = trimmedLine.substring(6).trim();
+        const parts = classContent.split(/\s+/);
+        if (parts.length < 2) {
+          continue;
+        }
+      }
+      
       // 根据图表类型过滤不兼容的语法
       if (detectedDiagramType) {
         // 流程图/架构图：跳过状态图语法
@@ -281,13 +303,29 @@ function sanitizeMermaidCode(code: string): string {
     if (trimmed.startsWith("classDef ")) {
       // 提取 classDef 后面的内容
       const classDefContent = trimmed.substring(9).trim();
-      // 检查是否有样式定义（必须包含 fill、stroke、color、font-style 等属性）
-      const hasStyle = /\b(fill|stroke|color|font-weight|font-style|stroke-width|stroke-dasharray)\s*:/.test(classDefContent);
       
-      if (!hasStyle) {
-        // 没有样式定义，移除该行
+      // 如果classDef后面没有任何内容，移除该行
+      if (!classDefContent) {
         return "";
       }
+      
+      // 提取类名（第一个单词）
+      const parts = classDefContent.split(/\s+/);
+      const className = parts[0];
+      const styleDef = parts.slice(1).join(" ");
+      
+      // 如果没有样式定义，移除该行
+      if (!styleDef || !styleDef.includes(":")) {
+        return "";
+      }
+      
+      // 检查是否有有效的样式属性
+      const hasValidStyle = /\b(fill|stroke|color|font-weight|font-style|stroke-width|stroke-dasharray|background|border|opacity)\s*:/.test(styleDef);
+      
+      if (!hasValidStyle) {
+        return "";
+      }
+      
       return line;
     }
     
