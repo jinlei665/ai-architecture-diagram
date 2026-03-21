@@ -31,11 +31,14 @@ export function ExportButton({
     try {
       const dataUrl = await toPng(containerRef.current, {
         backgroundColor: "#ffffff",
-        pixelRatio: 4, // 提高像素比以获得更清晰的图片
+        pixelRatio: 2,
         quality: 1,
+        skipFonts: true, // 跳过字体处理，避免 CSS 安全问题
+        fontEmbedCSS: "", // 禁用字体嵌入
         filter: (node) => {
           // 过滤掉可能导致问题的元素
           if (node.tagName === "STYLE") return false;
+          if (node.tagName === "LINK") return false;
           return true;
         },
       });
@@ -43,7 +46,7 @@ export function ExportButton({
       downloadFile(dataUrl, `${filename}.png`);
     } catch (error) {
       console.error("Export PNG failed:", error);
-      alert("导出 PNG 失败，请尝试其他格式");
+      alert("导出 PNG 失败，请尝试 SVG 格式");
     } finally {
       setExporting(null);
     }
@@ -56,10 +59,13 @@ export function ExportButton({
     try {
       const dataUrl = await toJpeg(containerRef.current, {
         backgroundColor: "#ffffff",
-        pixelRatio: 4, // 提高像素比以获得更清晰的图片
-        quality: 1,
+        pixelRatio: 2,
+        quality: 0.95,
+        skipFonts: true, // 跳过字体处理
+        fontEmbedCSS: "", // 禁用字体嵌入
         filter: (node) => {
           if (node.tagName === "STYLE") return false;
+          if (node.tagName === "LINK") return false;
           return true;
         },
       });
@@ -67,7 +73,7 @@ export function ExportButton({
       downloadFile(dataUrl, `${filename}.jpg`);
     } catch (error) {
       console.error("Export JPG failed:", error);
-      alert("导出 JPG 失败，请尝试其他格式");
+      alert("导出 JPG 失败，请尝试 SVG 格式");
     } finally {
       setExporting(null);
     }
@@ -79,7 +85,7 @@ export function ExportButton({
     setExporting("svg");
     try {
       // 直接获取 Mermaid 生成的 SVG 元素
-      const svgElement = containerRef.current.querySelector(".mermaid-container svg");
+      const svgElement = containerRef.current.querySelector("svg");
       
       if (svgElement) {
         // 克隆 SVG 元素
@@ -87,8 +93,8 @@ export function ExportButton({
         
         // 获取实际尺寸
         const bbox = svgElement.getBoundingClientRect();
-        const width = bbox.width;
-        const height = bbox.height;
+        const width = Math.ceil(bbox.width);
+        const height = Math.ceil(bbox.height);
         
         // 设置明确的尺寸
         clonedSvg.setAttribute("width", String(width));
@@ -99,11 +105,23 @@ export function ExportButton({
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
         
+        // 添加内联样式，确保 SVG 独立可用
+        const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        style.textContent = `
+          .node rect, .node circle, .node ellipse, .node polygon, .node path { fill: #1e293b; stroke: #8b5cf6; stroke-width: 2px; }
+          .nodeLabel, .label { color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; }
+          .edgePath .path { stroke: #64748b; stroke-width: 2px; }
+          .cluster rect { fill: #0f172a; stroke: #475569; stroke-width: 1px; }
+          .cluster-label { color: #e2e8f0; }
+          text { fill: #e2e8f0; }
+        `;
+        clonedSvg.insertBefore(style, clonedSvg.firstChild);
+        
         // 设置背景色
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         background.setAttribute("width", String(width));
         background.setAttribute("height", String(height));
-        background.setAttribute("fill", "#ffffff");
+        background.setAttribute("fill", "#0a0a0f");
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
         // 序列化为字符串
@@ -130,7 +148,7 @@ export function ExportButton({
     setExporting("html");
     try {
       // 获取已渲染的 SVG
-      const svgElement = containerRef.current.querySelector(".mermaid-container svg");
+      const svgElement = containerRef.current.querySelector("svg");
       
       if (svgElement) {
         const clonedSvg = svgElement.cloneNode(true) as SVGElement;
@@ -158,33 +176,35 @@ export function ExportButton({
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${filename}</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      background: #0a0a0f;
       padding: 20px;
     }
     .container {
-      background: white;
+      background: #0e0e14;
       padding: 2rem;
       border-radius: 1rem;
-      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -1px rgb(0 0 0 / 0.06);
+      border: 1px solid rgba(255,255,255,0.1);
       max-width: 100%;
       overflow: auto;
     }
     .diagram-title {
       text-align: center;
-      color: #1e293b;
+      color: #e2e8f0;
       font-size: 1.5rem;
       font-weight: 600;
       margin-bottom: 1.5rem;
       padding-bottom: 1rem;
-      border-bottom: 2px solid #e2e8f0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
     }
     .svg-container {
       display: flex;
@@ -195,6 +215,23 @@ export function ExportButton({
       max-width: 100%;
       height: auto;
     }
+    .code-section {
+      margin-top: 2rem;
+      padding: 1rem;
+      background: #1a1a24;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .code-section h3 {
+      color: #a78bfa;
+      margin-bottom: 0.5rem;
+    }
+    pre {
+      color: #94a3b8;
+      font-size: 0.75rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
@@ -202,6 +239,10 @@ export function ExportButton({
     <h1 class="diagram-title">${filename}</h1>
     <div class="svg-container">
       ${svgString}
+    </div>
+    <div class="code-section">
+      <h3>Mermaid 代码</h3>
+      <pre>${mermaidCode}</pre>
     </div>
   </div>
 </body>
