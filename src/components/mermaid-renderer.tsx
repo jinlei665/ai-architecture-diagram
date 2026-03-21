@@ -929,6 +929,30 @@ export function MermaidRenderer({
 
       let processedSvg = svg!;
       
+      // 检测 SVG 中是否包含错误信息 - 在修改前先检查
+      console.log("SVG length:", processedSvg.length);
+      console.log("SVG contains 'Syntax error':", processedSvg.includes('Syntax error'));
+      console.log("SVG contains 'error-text':", processedSvg.includes('error-text'));
+      
+      // 如果 SVG 包含错误，提取并显示错误详情
+      if (processedSvg.includes('Syntax error') || processedSvg.includes('error-text')) {
+        console.log("SVG error detected, extracting error info...");
+        // 提取错误信息
+        const errorMatch = processedSvg.match(/class="error-text"[^>]*>([^<]+)</);
+        if (errorMatch) {
+          console.log("Extracted error text:", errorMatch[1]);
+          throw new Error(errorMatch[1]);
+        }
+        
+        // 尝试提取更详细的错误信息
+        const syntaxErrorMatch = processedSvg.match(/Syntax error in text.*?mermaid-\d+-\d+/);
+        if (syntaxErrorMatch) {
+          console.log("Syntax error found in SVG");
+        }
+        
+        throw new Error("图表语法错误");
+      }
+      
       // 添加动画类
       if (animated) {
         processedSvg = processedSvg.replace("<svg ", `<svg class="mermaid-svg" `);
@@ -940,16 +964,6 @@ export function MermaidRenderer({
       // 修复暗色主题下的文本颜色
       processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
-      
-      // 检测 SVG 中是否包含错误信息
-      if (processedSvg.includes('Syntax error') || processedSvg.includes('error-text')) {
-        // 提取错误信息
-        const errorMatch = processedSvg.match(/class="error-text"[^>]*>([^<]+)</);
-        if (errorMatch) {
-          throw new Error(errorMatch[1]);
-        }
-        throw new Error("图表语法错误");
-      }
       
       setSvgContent(processedSvg);
       setError(null);
