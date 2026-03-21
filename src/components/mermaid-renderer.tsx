@@ -33,7 +33,6 @@ function isCodeComplete(code: string): boolean {
   
   // 检查是否有完整的代码块标记
   if (trimmed.includes("```")) {
-    // 计算代码块标记数量，应该成对
     const count = (trimmed.match(/```/g) || []).length;
     if (count % 2 !== 0) return false;
   }
@@ -54,7 +53,6 @@ function isCodeComplete(code: string): boolean {
   const subgraphCount = (trimmed.match(/\bsubgraph\b/gi) || []).length;
   const endCount = (trimmed.match(/\bend\b/gi) || []).length;
   
-  // 如果有 subgraph，需要等待对应的 end
   if (subgraphCount > 0 && endCount < subgraphCount) {
     return false;
   }
@@ -83,43 +81,103 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
-  // 修复节点文本中的括号问题
+  // 修复节点文本中的括号和特殊字符
+  // 处理方括号节点 [文本]
   cleanCode = cleanCode.replace(/\[([^\]]*)\]/g, (match, content) => {
-    // 将英文括号替换为中文括号
     let fixed = content;
-    fixed = fixed.replace(/\(/g, "（");
-    fixed = fixed.replace(/\)/g, "）");
-    // 移除其他可能导致问题的字符
-    fixed = fixed.replace(/[<>{}|\\]/g, "");
+    fixed = fixed.replace(/\(/g, "（").replace(/\)/g, "）");
+    fixed = fixed.replace(/[<>{}|\\\/]/g, "");
     return `[${fixed}]`;
   });
   
-  // 修复圆角节点中的括号
+  // 处理圆括号节点 (文本)
   cleanCode = cleanCode.replace(/\(([^)]*)\)/g, (match, content) => {
+    // 只处理看起来像节点定义的（不在 connection 中的）
+    if (content.length > 20) return match; // 可能是连接文字
     let fixed = content;
-    fixed = fixed.replace(/\(/g, "（");
-    fixed = fixed.replace(/\)/g, "）");
-    fixed = fixed.replace(/[<>{}|\\]/g, "");
+    fixed = fixed.replace(/\(/g, "（").replace(/\)/g, "）");
+    fixed = fixed.replace(/[<>{}|\\\/]/g, "");
     return `(${fixed})`;
   });
   
-  // 修复菱形节点中的括号
+  // 处理花括号节点 {文本}
   cleanCode = cleanCode.replace(/\{([^}]*)\}/g, (match, content) => {
     let fixed = content;
-    fixed = fixed.replace(/\(/g, "（");
-    fixed = fixed.replace(/\)/g, "）");
-    fixed = fixed.replace(/[<>{}|\\]/g, "");
+    fixed = fixed.replace(/\(/g, "（").replace(/\)/g, "）");
+    fixed = fixed.replace(/[<>{}|\\\/]/g, "");
     return `{${fixed}}`;
   });
+  
+  // 修复同一行内有多个节点定义的问题
+  // 例如：PayDB[支付数据库] StockDB[库存数据库] 应该分成两行
+  const lines = cleanCode.split("\n");
+  const fixedLines: string[] = [];
+  
+  for (const line of lines) {
+    // 检测是否是节点定义行（包含节点ID后跟方括号/圆括号/花括号）
+    const nodePattern = /\b([A-Za-z_][A-Za-z0-9_]*)\s*[\[({][^\])}]*[\])}]/g;
+    const matches = [...line.matchAll(nodePattern)];
+    
+    // 如果一行有多个节点定义，且没有连接符号(-->、---等)
+    if (matches.length > 1 && !line.includes("-->") && !line.includes("---") && !line.includes("-.->")) {
+      // 检查是否有 subgraph 或 end 关键字
+      if (line.trim().startsWith("subgraph") || line.trim() === "end") {
+        fixedLines.push(line);
+        continue;
+      }
+      
+      // 将每个节点定义放在单独一行
+      let lastEnd = 0;
+      let newLine = "";
+      
+      for (const match of matches) {
+        const start = match.index!;
+        // 添加前面的内容（包括缩进）
+        if (start > lastEnd) {
+          const prefix = line.substring(lastEnd, start);
+          // 如果是第一个节点，保留缩进
+          if (lastEnd === 0) {
+            newLine += prefix.trimStart();
+          }
+        }
+        
+        // 添加节点定义
+        newLine += match[0];
+        
+        // 检查节点后面是否有连接符号
+        const afterMatch = line.substring(start + match[0].length);
+        const connectionMatch = afterMatch.match(/^\s*(-->|---|-\.->|->)/);
+        
+        if (connectionMatch) {
+          // 有连接符号，整行保留
+          newLine = line;
+          break;
+        } else {
+          // 没有连接符号，换行
+          fixedLines.push(newLine);
+          newLine = "";
+        }
+        
+        lastEnd = start + match[0].length;
+      }
+      
+      if (newLine) {
+        fixedLines.push(newLine);
+      }
+    } else {
+      fixedLines.push(line);
+    }
+  }
+  
+  cleanCode = fixedLines.join("\n");
   
   // 清理多余空格但保留缩进
   cleanCode = cleanCode
     .split("\n")
     .map((line) => {
-      // 保留前导空格（缩进），清理行内多余空格
       const trimmedLine = line.trimStart();
       const indent = line.length - trimmedLine.length;
-      return " ".repeat(indent) + trimmedLine.replace(/[ \t]+/g, " ");
+      return " ".repeat(Math.min(indent, 8)) + trimmedLine.replace(/[ \t]+/g, " ");
     })
     .join("\n");
   
@@ -162,12 +220,10 @@ export function MermaidRenderer({
   }, []);
 
   useEffect(() => {
-    // 清除之前的定时器
     if (renderTimeoutRef.current) {
       clearTimeout(renderTimeoutRef.current);
     }
 
-    // 如果代码为空，不渲染
     if (!code || !code.trim()) {
       setSvgContent("");
       setError(null);
@@ -176,24 +232,20 @@ export function MermaidRenderer({
       return;
     }
 
-    // 检查代码是否完整
     if (!isCodeComplete(code)) {
-      // 代码不完整，显示加载状态但不报错
       setIsLoading(true);
       setError(null);
       return;
     }
 
-    // 如果代码没有变化，不重新渲染
     if (code === lastRenderedCodeRef.current) {
       return;
     }
 
-    // 防抖：延迟渲染
     setIsLoading(true);
     renderTimeoutRef.current = setTimeout(() => {
       renderDiagram();
-    }, 300);
+    }, 500);
 
     return () => {
       if (renderTimeoutRef.current) {
@@ -208,14 +260,12 @@ export function MermaidRenderer({
     try {
       const cleanCode = sanitizeMermaidCode(code);
 
-      // 再次检查清理后的代码
       if (!cleanCode) {
         setSvgContent("");
         setIsLoading(false);
         return;
       }
 
-      // 检查图表类型
       const hasValidDiagramType = DIAGRAM_KEYWORDS.some((keyword) =>
         cleanCode.toLowerCase().trim().startsWith(keyword.toLowerCase())
       );
@@ -226,31 +276,17 @@ export function MermaidRenderer({
         return;
       }
 
-      // 尝试渲染
       const uniqueId = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const { svg } = await mermaid.render(uniqueId, cleanCode);
 
-      // 记录成功渲染的代码
       lastRenderedCodeRef.current = code;
 
       if (animated) {
         let processedSvg = svg;
-        processedSvg = processedSvg.replace(
-          "<svg ",
-          `<svg class="mermaid-animated-svg" `
-        );
-        processedSvg = processedSvg.replace(
-          /<g class="node/g,
-          `<g class="node mermaid-node-animate" `
-        );
-        processedSvg = processedSvg.replace(
-          /<g class="edgePath/g,
-          `<g class="edgePath mermaid-edge-animate" `
-        );
-        processedSvg = processedSvg.replace(
-          /<g class="cluster/g,
-          `<g class="cluster mermaid-cluster-animate" `
-        );
+        processedSvg = processedSvg.replace("<svg ", `<svg class="mermaid-animated-svg" `);
+        processedSvg = processedSvg.replace(/<g class="node/g, `<g class="node mermaid-node-animate" `);
+        processedSvg = processedSvg.replace(/<g class="edgePath/g, `<g class="edgePath mermaid-edge-animate" `);
+        processedSvg = processedSvg.replace(/<g class="cluster/g, `<g class="cluster mermaid-cluster-animate" `);
         setSvgContent(processedSvg);
       } else {
         setSvgContent(svg);
@@ -260,7 +296,6 @@ export function MermaidRenderer({
     } catch (err) {
       console.error("Mermaid render error:", err);
       
-      // 如果代码看起来完整但渲染失败，显示错误
       if (isCodeComplete(code)) {
         let errorMessage = "图表语法错误";
         if (err instanceof Error) {
@@ -317,92 +352,18 @@ export function MermaidRenderer({
   return (
     <div className="mermaid-wrapper">
       <style jsx global>{`
-        .mermaid-wrapper {
-          --animation-duration: 0.6s;
-          --animation-easing: cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .mermaid-animated-svg {
-          animation: mermaidFadeIn var(--animation-duration) ease-out forwards;
-        }
-
-        @keyframes mermaidFadeIn {
-          from {
-            opacity: 0;
-            transform: scale(0.95);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-
-        .mermaid-node-animate {
-          animation: nodeSlideIn var(--animation-duration) var(--animation-easing) forwards;
-          opacity: 0;
-        }
-
-        @keyframes nodeSlideIn {
-          from {
-            opacity: 0;
-            transform: translateY(-15px) scale(0.9);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
-        .mermaid-node-animate:hover {
-          filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3));
-          cursor: pointer;
-        }
-
-        .mermaid-edge-animate {
-          animation: edgeDrawIn 0.8s ease-out forwards;
-          opacity: 0;
-        }
-
-        @keyframes edgeDrawIn {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-
-        .mermaid-edge-animate .path {
-          stroke-dasharray: 8 4;
-          animation: pathFlow 1.5s linear infinite;
-        }
-
-        @keyframes pathFlow {
-          from {
-            stroke-dashoffset: 0;
-          }
-          to {
-            stroke-dashoffset: -24;
-          }
-        }
-
-        .mermaid-cluster-animate {
-          animation: clusterFadeIn 0.8s ease-out forwards;
-          opacity: 0;
-        }
-
-        @keyframes clusterFadeIn {
-          from {
-            opacity: 0;
-            transform: scale(0.95);
-          }
-          to {
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-
-        /* 节点依次出现 */
+        .mermaid-wrapper { --animation-duration: 0.6s; --animation-easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .mermaid-animated-svg { animation: mermaidFadeIn var(--animation-duration) ease-out forwards; }
+        @keyframes mermaidFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .mermaid-node-animate { animation: nodeSlideIn var(--animation-duration) var(--animation-easing) forwards; opacity: 0; }
+        @keyframes nodeSlideIn { from { opacity: 0; transform: translateY(-15px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .mermaid-node-animate:hover { filter: drop-shadow(0 4px 12px rgba(59, 130, 246, 0.3)); cursor: pointer; }
+        .mermaid-edge-animate { animation: edgeDrawIn 0.8s ease-out forwards; opacity: 0; }
+        @keyframes edgeDrawIn { from { opacity: 0; } to { opacity: 1; } }
+        .mermaid-edge-animate .path { stroke-dasharray: 8 4; animation: pathFlow 1.5s linear infinite; }
+        @keyframes pathFlow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
+        .mermaid-cluster-animate { animation: clusterFadeIn 0.8s ease-out forwards; opacity: 0; }
+        @keyframes clusterFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
         .mermaid-node-animate:nth-child(1) { animation-delay: 0.05s; }
         .mermaid-node-animate:nth-child(2) { animation-delay: 0.1s; }
         .mermaid-node-animate:nth-child(3) { animation-delay: 0.15s; }
@@ -412,18 +373,12 @@ export function MermaidRenderer({
         .mermaid-node-animate:nth-child(7) { animation-delay: 0.35s; }
         .mermaid-node-animate:nth-child(8) { animation-delay: 0.4s; }
         .mermaid-node-animate:nth-child(n+9) { animation-delay: 0.45s; }
-
-        /* 边延迟 */
         .mermaid-edge-animate:nth-child(1) { animation-delay: 0.2s; }
         .mermaid-edge-animate:nth-child(2) { animation-delay: 0.25s; }
         .mermaid-edge-animate:nth-child(3) { animation-delay: 0.3s; }
         .mermaid-edge-animate:nth-child(n+4) { animation-delay: 0.35s; }
       `}</style>
-      <div
-        ref={containerRef}
-        className={`mermaid-container ${className}`}
-        dangerouslySetInnerHTML={{ __html: svgContent }}
-      />
+      <div ref={containerRef} className={`mermaid-container ${className}`} dangerouslySetInnerHTML={{ __html: svgContent }} />
     </div>
   );
 }
