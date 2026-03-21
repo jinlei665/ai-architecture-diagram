@@ -257,6 +257,7 @@ function sanitizeMermaidCode(code: string): string {
   
   let linesProcessed = 0;
   let linesAdded = 0;
+  let inDiagramSetAtLine = -1;
   for (const line of originalLines) {
     const trimmedLine = line.trim();
     linesProcessed++;
@@ -267,7 +268,8 @@ function sanitizeMermaidCode(code: string): string {
       trimmedLine.toLowerCase().includes(keyword.toLowerCase() + " ")
     )) {
       inDiagram = true;
-      console.log("inDiagram set to true at line:", linesProcessed, trimmedLine.substring(0, 50));
+      inDiagramSetAtLine = linesProcessed;
+      console.log("inDiagram set to true at line:", linesProcessed, "Content:", trimmedLine.substring(0, 50));
     }
     
     // 如果在图表内，保留该行
@@ -355,9 +357,14 @@ function sanitizeMermaidCode(code: string): string {
   }
   
   console.log("Lines processed:", linesProcessed, "Lines added to cleanLines:", linesAdded, "cleanLines length:", cleanLines.length);
+  console.log("inDiagram was set at line:", inDiagramSetAtLine);
+  
+  // 输出 cleanLines 的前 10 行用于调试
+  console.log("First 10 lines in cleanLines:", cleanLines.slice(0, 10));
   
   cleanCode = cleanLines.join("\n").trim();
   console.log("After cleanLines.join, newline count:", (cleanCode.match(/\n/g) || []).length);
+  console.log("After cleanLines.join, first 300 chars:\n", cleanCode.substring(0, 300));
   
   // 移除 HTML 标签
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
@@ -714,7 +721,9 @@ function sanitizeMermaidCode(code: string): string {
   console.log("Final code length:", cleanCode.length);
   console.log("Final newline count:", (cleanCode.match(/\n/g) || []).length);
   console.log("Final code line count:", cleanCode.split('\n').length);
-  console.log("Final code first 500 chars:\n", cleanCode.substring(0, 500));
+  console.log("Final code (showing newlines as ⏎):");
+  console.log(cleanCode.substring(0, 1000).replace(/\n/g, '⏎\n'));
+  console.log("===================");
   
   return cleanCode;
 }
