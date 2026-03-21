@@ -111,13 +111,13 @@ function sanitizeMermaidCode(code: string): string {
   }
   
   // 移除 markdown 标题和其他格式（如 ### 标题）
-  const lines = cleanCode.split("\n");
+  const originalLines = cleanCode.split("\n");
   const cleanLines: string[] = [];
   let inDiagram = false;
   let detectedDiagramType: string | null = null;
   
   // 首先检测图表类型
-  for (const line of lines) {
+  for (const line of originalLines) {
     const trimmedLine = line.trim().toLowerCase();
     if (DIAGRAM_KEYWORDS.some(keyword => 
       trimmedLine.startsWith(keyword.toLowerCase()) ||
@@ -134,7 +134,7 @@ function sanitizeMermaidCode(code: string): string {
     }
   }
   
-  for (const line of lines) {
+  for (const line of originalLines) {
     const trimmedLine = line.trim();
     
     // 检测图表类型开始
@@ -199,72 +199,118 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
-  // 修复节点ID和文本中的换行符问题
-  // 这是导致 "Expecting 'SPACE'...got 'NEWLINE'" 错误的主要原因
-  // 节点定义如 "MobileApp,MiniProgram,H" 被截断，需要修复
-  cleanCode = cleanCode.split("\n").map((line, index, arr) => {
+  // ===== 关键修复：处理节点定义跨行问题 =====
+  // 错误示例：Client[WebClient,Android\niOS] 或 Client[WebClient,Android\n...
+  // 这会导致 "Expecting 'SPACE'...got 'NEWLINE'" 错误
+  
+  // 第一步：合并被截断的节点定义行
+  const lines = cleanCode.split("\n");
+  const mergedLines: string[] = [];
+  let i = 0;
+  
+  while (i < lines.length) {
+    let currentLine = lines[i];
+    const trimmed = currentLine.trim();
+    
+    // 检测是否是未闭合的节点定义
+    // 模式：NodeID[... 中括号未闭合
+    const nodeDefMatch = trimmed.match(/^(\w+)\s*\[([^\]]*)$/);
+    
+    if (nodeDefMatch && !trimmed.endsWith("]")) {
+      // 这是一个未闭合的节点定义，尝试合并后续行
+      let mergedContent = nodeDefMatch[2]; // 中括号内的内容
+      let foundClose = false;
+      let j = i + 1;
+      
+      while (j < lines.length && !foundClose) {
+        const nextLine = lines[j].trim();
+        // 如果下一行包含闭合括号
+        if (nextLine.includes("]")) {
+          const closeIndex = nextLine.indexOf("]");
+          mergedContent += nextLine.substring(0, closeIndex);
+          // 生成修复后的行
+          currentLine = `${nodeDefMatch[1]}[${mergedContent}]`;
+          // 如果闭合括号后面还有内容，作为新行添加
+          const remaining = nextLine.substring(closeIndex + 1).trim();
+          if (remaining) {
+            // 处理闭合括号后的内容
+          }
+          foundClose = true;
+          i = j; // 跳过已合并的行
+        } else {
+          // 继续合并内容
+          mergedContent += nextLine;
+          j++;
+        }
+      }
+      
+      // 如果没找到闭合括号，自动修复
+      if (!foundClose) {
+        // 只保留第一个逗号前的内容（或者全部内容如果没有逗号）
+        const firstComma = mergedContent.indexOf(",");
+        if (firstComma > -1) {
+          mergedContent = mergedContent.substring(0, firstComma);
+        }
+        currentLine = `${nodeDefMatch[1]}[${mergedContent}]`;
+      }
+    }
+    
+    mergedLines.push(currentLine);
+    i++;
+  }
+  
+  cleanCode = mergedLines.join("\n");
+  
+  // 第二步：修复节点文本中的特殊字符和未闭合括号
+  cleanCode = cleanCode.split("\n").map(line => {
     const trimmed = line.trim();
     
-    // 检测可能是被截断的节点定义（以逗号结尾但没有闭合的括号）
-    // 例如：Client[MobileApp,MiniProgram,H
-    if (/^\w+\[[^\]]*$/.test(trimmed) && !trimmed.endsWith("]")) {
-      // 查找下一行是否有闭合括号
-      if (index + 1 < arr.length) {
-        const nextLine = arr[index + 1].trim();
-        if (nextLine.startsWith("]") || /^\w+\]/.test(nextLine)) {
-          // 合并两行
-          return line + arr[index + 1];
-        }
-      }
-      // 如果没有找到闭合，尝试自动闭合
-      if (trimmed.includes(",")) {
-        // 取逗号前的第一个值作为节点文本
-        const match = trimmed.match(/^(\w+)\[([^,\]]+)/);
-        if (match) {
-          return `${match[1]}[${match[2]}]`;
-        }
-      }
+    // 跳过空行和注释
+    if (!trimmed || trimmed.startsWith("%") || trimmed.startsWith("%%")) {
+      return line;
     }
     
-    // 检测节点文本中包含未闭合的中括号
-    // 修复：MobileApp,MiniProgram,H 这种被截断的情况
-    const openBrackets = (trimmed.match(/\[/g) || []).length;
-    const closeBrackets = (trimmed.match(/\]/g) || []).length;
-    if (openBrackets > closeBrackets) {
-      // 尝试闭合未闭合的括号
-      const diff = openBrackets - closeBrackets;
-      return line + "]".repeat(diff);
+    // 跳过图表类型声明和样式定义
+    if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
+      return line;
+    }
+    if (trimmed.startsWith("classDef") || trimmed.startsWith("class ")) {
+      return line;
     }
     
-    // 检测节点ID中包含非法字符（中文、特殊符号等）
-    // 修复：节点ID应该是纯英文的
-    if (/^\s*\w+\s*\[/.test(line)) {
-      // 提取节点ID部分
-      const nodeMatch = line.match(/^(\s*)(\w+)\s*\[/);
-      if (nodeMatch) {
-        const indent = nodeMatch[1];
-        const nodeId = nodeMatch[2];
-        // 如果节点ID包含非ASCII字符，替换为合法ID
-        if (/[^\x00-\x7F]/.test(nodeId)) {
-          const cleanId = nodeId.replace(/[^\w]/g, "_");
-          return line.replace(nodeId, cleanId);
+    // 处理节点定义：确保中括号配对
+    const nodeMatches = [...trimmed.matchAll(/(\w+)\s*\[([^\]]*)\]/g)];
+    
+    // 检查未闭合的节点定义
+    const openBracketCount = (trimmed.match(/\[/g) || []).length;
+    const closeBracketCount = (trimmed.match(/\]/g) || []).length;
+    
+    if (openBracketCount > closeBracketCount) {
+      // 有未闭合的中括号
+      // 策略：截取到第一个逗号（如果有），然后闭合
+      let fixed = line;
+      const diff = openBracketCount - closeBracketCount;
+      
+      // 找到未闭合的 [ 位置
+      for (let d = 0; d < diff; d++) {
+        const lastOpenIndex = fixed.lastIndexOf("[");
+        if (lastOpenIndex > -1) {
+          const contentAfterOpen = fixed.substring(lastOpenIndex + 1).trim();
+          // 找到第一个逗号的位置
+          const commaIndex = contentAfterOpen.indexOf(",");
+          if (commaIndex > -1) {
+            // 截取到逗号前，然后闭合
+            fixed = fixed.substring(0, lastOpenIndex + 1 + commaIndex) + "]" + contentAfterOpen.substring(commaIndex + 1);
+          } else {
+            // 没有逗号，直接闭合
+            fixed = fixed + "]";
+          }
         }
       }
+      return fixed;
     }
     
     return line;
-  }).join("\n");
-  
-  // 清理重复行（由上面的合并操作可能产生）
-  cleanCode = cleanCode.split("\n").filter((line, index, arr) => {
-    // 如果这行是上一行的后半部分（被合并），跳过
-    if (index > 0) {
-      const prevLine = arr[index - 1];
-      if (prevLine.endsWith(line.trim())) {
-        return false;
-      }
-    }
-    return true;
   }).join("\n");
   
   // 状态图专用修复
@@ -642,18 +688,34 @@ export function MermaidRenderer({
       processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
       
+      // 检测 SVG 中是否包含错误信息
+      if (processedSvg.includes('Syntax error') || processedSvg.includes('error-text')) {
+        // 提取错误信息
+        const errorMatch = processedSvg.match(/class="error-text"[^>]*>([^<]+)</);
+        if (errorMatch) {
+          throw new Error(errorMatch[1]);
+        }
+        throw new Error("图表语法错误");
+      }
+      
       setSvgContent(processedSvg);
       setError(null);
       setIsLoading(false);
     } catch (err) {
       console.error("Mermaid render error:", err);
       setIsLoading(false);
+      setSvgContent(""); // 清除可能包含错误的 SVG
       
       let errorMessage = "图表语法错误";
       if (err instanceof Error) {
+        // 提取更详细的错误信息
         const match = err.message.match(/Parse error on line (\d+)/);
         if (match) {
           errorMessage = `第 ${match[1]} 行语法错误`;
+        } else if (err.message.includes("Syntax error")) {
+          errorMessage = "图表语法错误，请检查节点定义是否完整";
+        } else if (err.message.length < 100) {
+          errorMessage = err.message;
         }
       }
       setError(errorMessage);

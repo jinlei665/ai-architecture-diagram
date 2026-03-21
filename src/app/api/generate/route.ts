@@ -22,6 +22,9 @@ const SYNTAX_RULES = `
    - 支持中文，用方括号包裹
    - 正确：UserService[用户服务]
    - 错误：UserService[用户(服务)]
+   - ⚠️ 节点文本中避免使用逗号，如有多个值请用顿号或空格分隔
+   - 正确：Client[Web App 小程序]
+   - 错误：Client[Web,App,小程序]
 
 3. 禁止使用HTML标签：
    - 错误：Node[文本<br/>换行]
@@ -31,6 +34,10 @@ const SYNTAX_RULES = `
    - 每条连接必须有完整的起点和终点
    - 正确：A --> B
    - 错误：A --> （缺少终点）
+
+5. 每行一个完整语句：
+   - 每个节点定义必须在一行内完成
+   - 不要让节点定义跨行
 
 【禁止事项 - 违反将导致解析失败】
 
@@ -52,10 +59,15 @@ const SYNTAX_RULES = `
    错误：subgraph 缺少end
    正确：subgraph ... end
 
+❌ 禁止节点文本中包含未闭合的括号
+   错误：Node[文本(未闭合
+   正确：Node[文本]
+
 【输出格式要求】
 - 只输出纯Mermaid代码
 - 不要包裹在 \`\`\`mermaid \`\`\` 中
 - 代码结束后立即停止，不要添加任何说明
+- 确保每个节点定义在一行内完整闭合
 
 【图表类型专属语法 - 不要混用】
 - flowchart/graph: 使用 subgraph, classDef, --> 连接
