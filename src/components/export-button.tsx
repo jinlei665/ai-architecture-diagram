@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -8,8 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { toPng, toSvg, toJpeg } from "html-to-image";
-import { Download, FileImage, FileCode, FileText } from "lucide-react";
+import { toPng, toJpeg } from "html-to-image";
+import { Download, FileImage, FileCode, FileText, Check } from "lucide-react";
 
 interface ExportButtonProps {
   mermaidCode: string;
@@ -22,57 +22,94 @@ export function ExportButton({
   containerRef,
   filename = "architecture-diagram",
 }: ExportButtonProps) {
-  const exportAsPNG = async () => {
-    if (!containerRef.current) return;
+  const [exporting, setExporting] = useState<string | null>(null);
 
+  const exportAsPNG = async () => {
+    if (!containerRef.current || exporting) return;
+
+    setExporting("png");
     try {
       const dataUrl = await toPng(containerRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
+        filter: (node) => {
+          // 过滤掉可能导致问题的元素
+          if (node.tagName === "STYLE") return false;
+          return true;
+        },
       });
 
-      const link = document.createElement("a");
-      link.download = `${filename}.png`;
-      link.href = dataUrl;
-      link.click();
+      downloadFile(dataUrl, `${filename}.png`);
     } catch (error) {
       console.error("Export PNG failed:", error);
+      alert("导出 PNG 失败，请尝试其他格式");
+    } finally {
+      setExporting(null);
     }
   };
 
   const exportAsJPG = async () => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || exporting) return;
 
+    setExporting("jpg");
     try {
       const dataUrl = await toJpeg(containerRef.current, {
         backgroundColor: "#ffffff",
         pixelRatio: 2,
         quality: 0.95,
+        filter: (node) => {
+          if (node.tagName === "STYLE") return false;
+          return true;
+        },
       });
 
-      const link = document.createElement("a");
-      link.download = `${filename}.jpg`;
-      link.href = dataUrl;
-      link.click();
+      downloadFile(dataUrl, `${filename}.jpg`);
     } catch (error) {
       console.error("Export JPG failed:", error);
+      alert("导出 JPG 失败，请尝试其他格式");
+    } finally {
+      setExporting(null);
     }
   };
 
   const exportAsSVG = async () => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || exporting) return;
 
+    setExporting("svg");
     try {
-      const dataUrl = await toSvg(containerRef.current, {
-        backgroundColor: "#ffffff",
-      });
-
-      const link = document.createElement("a");
-      link.download = `${filename}.svg`;
-      link.href = dataUrl;
-      link.click();
+      // 直接获取 Mermaid 生成的 SVG 元素
+      const svgElement = containerRef.current.querySelector(".mermaid-container svg");
+      
+      if (svgElement) {
+        // 克隆 SVG 元素
+        const clonedSvg = svgElement.cloneNode(true) as SVGElement;
+        
+        // 添加必要的命名空间
+        clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+        
+        // 设置背景色
+        const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        background.setAttribute("width", "100%");
+        background.setAttribute("height", "100%");
+        background.setAttribute("fill", "#ffffff");
+        clonedSvg.insertBefore(background, clonedSvg.firstChild);
+        
+        // 序列化为字符串
+        const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        
+        downloadFile(url, `${filename}.svg`);
+        URL.revokeObjectURL(url);
+      } else {
+        throw new Error("SVG element not found");
+      }
     } catch (error) {
       console.error("Export SVG failed:", error);
+      alert("导出 SVG 失败，请尝试 PNG 格式");
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -85,13 +122,13 @@ export function ExportButton({
   <title>${filename}</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
   <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      margin: 0;
       background: #f8fafc;
     }
     .container {
@@ -102,6 +139,7 @@ export function ExportButton({
       max-width: 100%;
       overflow: auto;
     }
+    .mermaid { display: flex; justify-content: center; }
   </style>
 </head>
 <body>
@@ -111,17 +149,25 @@ ${mermaidCode}
     </pre>
   </div>
   <script>
-    mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    mermaid.initialize({ 
+      startOnLoad: true, 
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#3b82f6',
+        primaryTextColor: '#1e293b',
+        primaryBorderColor: '#2563eb',
+        lineColor: '#64748b',
+        secondaryColor: '#f1f5f9',
+        tertiaryColor: '#e2e8f0'
+      }
+    });
   </script>
 </body>
 </html>`;
 
     const blob = new Blob([htmlContent], { type: "text/html" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.download = `${filename}.html`;
-    link.href = url;
-    link.click();
+    downloadFile(url, `${filename}.html`);
     URL.revokeObjectURL(url);
   };
 
@@ -138,33 +184,42 @@ ${mermaidCode}
 
     const blob = new Blob([markdownContent], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.download = `${filename}.md`;
-    link.href = url;
-    link.click();
+    downloadFile(url, `${filename}.md`);
     URL.revokeObjectURL(url);
+  };
+
+  const downloadFile = (url: string, name: string) => {
+    const link = document.createElement("a");
+    link.download = name;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2">
+        <Button variant="outline" className="gap-2" disabled={!!exporting}>
           <Download className="h-4 w-4" />
-          导出
+          {exporting ? "导出中..." : "导出"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuItem onClick={exportAsPNG} className="gap-2">
+        <DropdownMenuItem onClick={exportAsPNG} className="gap-2" disabled={exporting === "png"}>
           <FileImage className="h-4 w-4 text-blue-500" />
           PNG 图片
+          {exporting === "png" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={exportAsJPG} className="gap-2">
+        <DropdownMenuItem onClick={exportAsJPG} className="gap-2" disabled={exporting === "jpg"}>
           <FileImage className="h-4 w-4 text-green-500" />
           JPG 图片
+          {exporting === "jpg" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={exportAsSVG} className="gap-2">
+        <DropdownMenuItem onClick={exportAsSVG} className="gap-2" disabled={exporting === "svg"}>
           <FileImage className="h-4 w-4 text-purple-500" />
           SVG 矢量图
+          {exporting === "svg" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsHTML} className="gap-2">
           <FileCode className="h-4 w-4 text-orange-500" />
