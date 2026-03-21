@@ -42,6 +42,13 @@ function isCodeComplete(code: string): boolean {
   
   if (!hasDiagramType) return false;
   
+  // ===== 新增：检查代码是否太短（可能还在生成中）=====
+  // 对于 flowchart，通常至少需要 100 个字符才能有基本内容
+  if (trimmed.length < 100) {
+    console.log("Code too short, likely incomplete:", trimmed.length);
+    return false;
+  }
+  
   // 检查末尾是否有不完整的连接语句
   const lastNonEmptyLine = [...lines].reverse().find(l => l.trim());
   if (!lastNonEmptyLine) return false;
@@ -63,6 +70,27 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
+  // ===== 新增：检查 classDef 是否完整 =====
+  // classDef 必须有完整的样式定义，不能以 : 结尾
+  const classDefMatches = trimmed.match(/classDef\s+\w+\s+[^\n]*/g) || [];
+  for (const match of classDefMatches) {
+    // 如果 classDef 语句以 : 结尾，说明样式值被截断
+    if (match.trim().endsWith(':')) {
+      console.log("Incomplete classDef detected:", match);
+      return false;
+    }
+    // 如果 classDef 语句没有有效的样式属性（没有 : 或者 : 后面没有值）
+    const styleMatch = match.match(/classDef\s+\w+\s+(.+)/);
+    if (styleMatch) {
+      const styleContent = styleMatch[1].trim();
+      // 检查是否有有效的样式定义（至少有一个 属性:值 对）
+      if (!/\w+:\S+/.test(styleContent)) {
+        console.log("Invalid classDef style:", match);
+        return false;
+      }
+    }
+  }
+  
   // 对于 subgraph，检查是否有对应的 end
   const subgraphCount = (trimmed.match(/\bsubgraph\b/gi) || []).length;
   const endCount = (trimmed.match(/\bend\b/gi) || []).length;
@@ -75,6 +103,7 @@ function isCodeComplete(code: string): boolean {
   const openBrackets = (trimmed.match(/\[/g) || []).length;
   const closeBrackets = (trimmed.match(/\]/g) || []).length;
   if (openBrackets !== closeBrackets) {
+    console.log("Unbalanced brackets:", openBrackets, closeBrackets);
     return false;
   }
   
