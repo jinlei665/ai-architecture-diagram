@@ -57,6 +57,70 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
+  // 检查末尾是否有不完整的连接语句
+  // 例如：A --> 或 A --> B --> （没有目标节点）
+  const lastLine = lines[lines.length - 1].trim();
+  
+  // 检查末尾是否有未完成的连接符号
+  const connectionPatterns = [
+    /-->\s*$/,           // 以 --> 结尾
+    /--->\s*$/,          // 以 ---> 结尾
+    /---\s*$/,           // 以 --- 结尾
+    /-\.->\s*$/,         // 以 -.-> 结尾
+    /->\s*$/,            // 以 -> 结尾
+    /<-->\s*$/,          // 以 <--> 结尾
+    /\.\.\.\s*$/,        // 以 ... 结尾
+  ];
+  
+  for (const pattern of connectionPatterns) {
+    if (pattern.test(lastLine)) {
+      return false;
+    }
+  }
+  
+  // 检查是否有行末尾有连接符号但没有目标节点的情况
+  // 例如：A --> B --> （中间有连接符号但最后不完整）
+  const allLines = trimmed.split("\n");
+  for (const line of allLines) {
+    const trimmedLine = line.trim();
+    // 跳过注释和空行
+    if (!trimmedLine || trimmedLine.startsWith("%%") || trimmedLine.startsWith("#")) {
+      continue;
+    }
+    
+    // 检查是否有多个连接符号的情况
+    const arrowCount = (trimmedLine.match(/-->|---|-\.->|->/g) || []).length;
+    if (arrowCount > 1) {
+      // 如果有多个连接符号，检查是否以节点定义结尾
+      // 节点定义格式：ID[文字] 或 ID(文字) 或 ID{文字} 或 ID((文字)) 或纯ID
+      const endsWithNode = /[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|(\([^)]*\)))?\s*$/;
+      if (!endsWithNode.test(trimmedLine) && /-->|---|-\.->|->/.test(trimmedLine)) {
+        // 如果以连接符号结尾但没有节点
+        if (/(-->|---|-\.->|->)\s*$/.test(trimmedLine)) {
+          return false;
+        }
+      }
+    }
+  }
+  
+  // 检查是否有未闭合的方括号、圆括号、花括号
+  let bracketCount = 0;
+  let parenCount = 0;
+  let braceCount = 0;
+  
+  for (const char of trimmed) {
+    if (char === "[") bracketCount++;
+    else if (char === "]") bracketCount--;
+    else if (char === "(") parenCount++;
+    else if (char === ")") parenCount--;
+    else if (char === "{") braceCount++;
+    else if (char === "}") braceCount--;
+  }
+  
+  if (bracketCount !== 0 || parenCount !== 0 || braceCount !== 0) {
+    return false;
+  }
+  
   return true;
 }
 
