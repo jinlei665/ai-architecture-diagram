@@ -9,6 +9,24 @@ interface MermaidRendererProps {
   animated?: boolean;
 }
 
+// 检测图表类型的关键字
+const DIAGRAM_KEYWORDS = [
+  "flowchart",
+  "graph",
+  "sequenceDiagram",
+  "classDiagram",
+  "stateDiagram",
+  "erDiagram",
+  "journey",
+  "gantt",
+  "pie",
+  "mindmap",
+  "gitGraph",
+  "quadrantChart",
+  "requirementDiagram",
+  "c4context",
+];
+
 export function MermaidRenderer({
   code,
   className = "",
@@ -16,7 +34,7 @@ export function MermaidRenderer({
 }: MermaidRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [svgContent, setSvgContent] = useState<string>("");
 
   useEffect(() => {
@@ -42,7 +60,10 @@ export function MermaidRenderer({
   }, []);
 
   useEffect(() => {
-    if (!code) {
+    // 如果代码为空，不渲染
+    if (!code || !code.trim()) {
+      setSvgContent("");
+      setError(null);
       setIsLoading(false);
       return;
     }
@@ -54,18 +75,41 @@ export function MermaidRenderer({
       try {
         // 清理代码，移除 markdown 代码块标记
         let cleanCode = code.trim();
+        
+        // 移除开头的代码块标记
         if (cleanCode.startsWith("```mermaid")) {
           cleanCode = cleanCode.slice(10);
         } else if (cleanCode.startsWith("```")) {
           cleanCode = cleanCode.slice(3);
         }
+        
+        // 移除结尾的代码块标记
         if (cleanCode.endsWith("```")) {
           cleanCode = cleanCode.slice(0, -3);
         }
+        
         cleanCode = cleanCode.trim();
 
+        // 检查清理后的代码是否有效
+        if (!cleanCode) {
+          setSvgContent("");
+          setIsLoading(false);
+          return;
+        }
+
+        // 检查是否包含有效的图表类型关键字
+        const hasValidDiagramType = DIAGRAM_KEYWORDS.some((keyword) =>
+          cleanCode.toLowerCase().startsWith(keyword.toLowerCase())
+        );
+
+        if (!hasValidDiagramType) {
+          setError("无法识别图表类型，请检查语法");
+          setIsLoading(false);
+          return;
+        }
+
         const { svg } = await mermaid.render(
-          `mermaid-${Date.now()}`,
+          `mermaid-${Date.now()}-${Math.random().toString(36).slice(2)}`,
           cleanCode
         );
 
@@ -122,6 +166,10 @@ export function MermaidRenderer({
         </pre>
       </div>
     );
+  }
+
+  if (!svgContent) {
+    return null;
   }
 
   return (
