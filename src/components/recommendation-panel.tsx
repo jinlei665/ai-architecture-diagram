@@ -58,20 +58,65 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   const [expandedTechs, setExpandedTechs] = useState<Set<number>>(new Set());
 
+  // 尝试修复和解析 JSON
+  const tryParseJSON = (str: string): RecommendationData | null => {
+    // 1. 提取 JSON 部分
+    const jsonMatch = str.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    
+    let jsonStr = jsonMatch[0];
+    
+    // 2. 基本修复
+    // 修复数组末尾多余的逗号
+    jsonStr = jsonStr.replace(/,\s*\]/g, "]");
+    jsonStr = jsonStr.replace(/,\s*\}/g, "}");
+    
+    // 3. 修复字符串中的换行符
+    // 替换字符串值中的换行符为空格
+    jsonStr = jsonStr.replace(/"([^"\\]*(\\.[^"\\]*)*)"\s*:/g, (match, p1) => {
+      return `"${p1.replace(/[\r\n]+/g, ' ')}":`;
+    });
+    
+    // 4. 修复数组中字符串的换行
+    jsonStr = jsonStr.replace(/:\s*\[([^\]]*)\]/g, (match, p1) => {
+      // 修复数组内容中的换行
+      const fixedArray = p1.replace(/[\r\n]+/g, ' ');
+      return `: [${fixedArray}]`;
+    });
+    
+    // 5. 尝试解析
+    try {
+      return JSON.parse(jsonStr);
+    } catch {
+      // 6. 更激进的修复：尝试提取有效的键值对
+      try {
+        // 尝试移除可能有问题的部分
+        // 查找第一个错误位置，截取到那里
+        const cleanJson = jsonStr
+          // 移除控制字符
+          .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
+          // 修复多个空格
+          .replace(/\s+/g, ' ')
+          // 修复数组中缺少引号的字符串
+          .replace(/\[\s*([a-zA-Z\u4e00-\u9fa5][^\]]*?)\s*\]/g, '[$1]')
+          // 再次修复尾随逗号
+          .replace(/,(\s*[\]\}])/g, '$1');
+        
+        return JSON.parse(cleanJson);
+      } catch {
+        return null;
+      }
+    }
+  };
+
   useEffect(() => {
     try {
-      // 尝试提取完整的 JSON
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        // 尝试修复常见的 JSON 错误
-        let jsonStr = jsonMatch[0];
-        
-        // 修复数组末尾多余的逗号
-        jsonStr = jsonStr.replace(/,\s*\]/g, "]");
-        jsonStr = jsonStr.replace(/,\s*\}/g, "}");
-        
-        const parsed = JSON.parse(jsonStr);
+      const parsed = tryParseJSON(content);
+      if (parsed) {
         setData(parsed);
+      } else {
+        // 如果完全无法解析，保持 null，显示原始内容
+        setData(null);
       }
     } catch (e) {
       console.error("Failed to parse recommendation:", e);

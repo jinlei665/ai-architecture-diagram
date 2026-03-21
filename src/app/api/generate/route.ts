@@ -651,34 +651,42 @@ mindmap
 
 // 实现建议生成提示词
 const RECOMMENDATION_PROMPT = `你是一位技术架构专家。根据生成的图表内容，为用户提供详细的实现建议。
-请以结构化的 JSON 格式输出，包含以下字段：
+
+请以结构化的 JSON 格式输出，严格遵守以下规则：
+
+【JSON 格式规则 - 必须遵守】
+1. 只输出纯 JSON，不要包含 \`\`\`json \`\`\` 标记
+2. 不要在 JSON 中添加注释
+3. 字符串值不要包含换行符，用空格代替
+4. 确保所有引号、逗号、括号正确配对
+5. 数组最后一个元素后面不要有逗号
+6. 对象最后一个属性后面不要有逗号
+
+【输出格式】
 {
-  "summary": "架构/流程概述（2-3句话描述核心设计）",
-  "keyPoints": [
-    "架构要点1：如微服务拆分策略",
-    "架构要点2：如数据一致性保障",
-    "架构要点3：如性能优化策略",
-    "架构要点4：如安全防护措施"
-  ],
+  "summary": "架构概述，用2-3句话描述核心设计，不要换行",
+  "keyPoints": ["要点1描述", "要点2描述", "要点3描述"],
   "techStack": [
-    { "name": "技术名称", "purpose": "用途", "reason": "推荐理由" }
+    { "name": "技术名称", "purpose": "用途说明", "reason": "推荐理由" }
   ],
   "implementationSteps": [
-    { "step": 1, "title": "步骤标题", "description": "详细描述，包含具体的技术选择和注意事项" },
-    { "step": 2, "title": "步骤标题", "description": "详细描述" }
+    { "step": 1, "title": "步骤标题", "description": "详细描述" }
   ],
   "alternatives": [
-    { "name": "替代方案名称", "pros": "优点", "cons": "缺点", "scenario": "适用场景" }
+    { "name": "方案名称", "pros": "优点", "cons": "缺点", "scenario": "适用场景" }
   ],
-  "bestPractices": [
-    "最佳实践1：如服务发现配置",
-    "最佳实践2：如日志监控策略"
-  ],
+  "bestPractices": ["实践1", "实践2", "实践3"],
   "potentialIssues": [
-    { "issue": "潜在问题", "solution": "解决方案" }
+    { "issue": "问题", "solution": "解决方案" }
   ]
 }
-只输出 JSON，不要其他内容。`;
+
+【重要提示】
+- summary 必须是单行字符串，不要换行
+- 所有字符串值必须在一行内完成
+- 确保生成的 JSON 可以被 JSON.parse() 正确解析
+
+只输出 JSON，不要其他任何内容。`;
 
 // 根据图表类型选择提示词
 const DIAGRAM_PROMPTS: Record<string, string> = {
