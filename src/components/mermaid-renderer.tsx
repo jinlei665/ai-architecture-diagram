@@ -83,6 +83,8 @@ function isCodeComplete(code: string): boolean {
 
 // 清理和修复 Mermaid 代码
 function sanitizeMermaidCode(code: string): string {
+  console.log("Original code length:", code.length);
+  
   let cleanCode = code.trim();
   
   // 首先尝试提取第一个完整的 mermaid 代码块
@@ -134,6 +136,8 @@ function sanitizeMermaidCode(code: string): string {
     }
   }
   
+  console.log("Detected diagram type:", detectedDiagramType);
+  
   for (const line of originalLines) {
     const trimmedLine = line.trim();
     
@@ -159,15 +163,22 @@ function sanitizeMermaidCode(code: string): string {
         continue;
       }
       
+      // 跳过空行
+      if (!trimmedLine) {
+        continue;
+      }
+      
       // 检查并跳过不完整的 classDef 语句
       if (trimmedLine.startsWith("classDef ")) {
         const classDefContent = trimmedLine.substring(9).trim();
         // 必须有类名和样式定义
         if (!classDefContent || !classDefContent.includes(":")) {
+          console.log("Skipping incomplete classDef:", trimmedLine);
           continue;
         }
         const parts = classDefContent.split(/\s+/);
         if (parts.length < 2 || !parts[1].includes(":")) {
+          console.log("Skipping incomplete classDef:", trimmedLine);
           continue;
         }
       }
@@ -177,6 +188,18 @@ function sanitizeMermaidCode(code: string): string {
         const classContent = trimmedLine.substring(6).trim();
         const parts = classContent.split(/\s+/);
         if (parts.length < 2) {
+          console.log("Skipping incomplete class:", trimmedLine);
+          continue;
+        }
+      }
+      
+      // 修复 subgraph 语法：确保名称有效
+      if (trimmedLine.startsWith("subgraph ")) {
+        const subgraphName = trimmedLine.substring(9).trim();
+        // 如果 subgraph 名称包含方括号，确保格式正确
+        if (subgraphName.includes("[") && !subgraphName.includes("]")) {
+          // 未闭合的 subgraph 名称，修复它
+          cleanLines.push(`subgraph ${subgraphName}]`);
           continue;
         }
       }
