@@ -396,8 +396,8 @@ export default function Home() {
 
               {/* Recommendation Panel - Fixed Height */}
               {recommendation && (
-                <div className="shrink-0 h-64 border-t border-white/5 bg-[#0c0c12]">
-                  <div className="h-full overflow-y-auto p-4">
+                <div className="shrink-0 h-80 border-t border-white/5 bg-[#0c0c12]">
+                  <div className="h-full overflow-hidden p-4">
                     <RecommendationPanel content={recommendation} />
                   </div>
                 </div>

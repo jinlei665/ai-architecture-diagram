@@ -270,11 +270,36 @@ function sanitizeMermaidCode(code: string): string {
       return line;
     }
     
-    // 跳过图表类型声明和样式定义
+    // 跳过图表类型声明
     if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
       return line;
     }
-    if (trimmed.startsWith("classDef") || trimmed.startsWith("class ")) {
+    
+    // 检查 classDef 语句是否完整
+    // 正确语法: classDef name fill:#xxx,stroke:#xxx,stroke-width:2px
+    // 错误语法: classDef name (没有样式定义)
+    if (trimmed.startsWith("classDef ")) {
+      // 提取 classDef 后面的内容
+      const classDefContent = trimmed.substring(9).trim();
+      // 检查是否有样式定义（必须包含 fill、stroke、color、font-style 等属性）
+      const hasStyle = /\b(fill|stroke|color|font-weight|font-style|stroke-width|stroke-dasharray)\s*:/.test(classDefContent);
+      
+      if (!hasStyle) {
+        // 没有样式定义，移除该行
+        return "";
+      }
+      return line;
+    }
+    
+    // 检查 class 语句是否完整
+    // 正确语法: class nodeId className
+    if (trimmed.startsWith("class ")) {
+      const classContent = trimmed.substring(6).trim();
+      // 必须有节点ID和类名
+      const parts = classContent.split(/\s+/);
+      if (parts.length < 2) {
+        return ""; // 不完整的 class 语句
+      }
       return line;
     }
     
