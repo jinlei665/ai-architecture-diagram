@@ -110,14 +110,33 @@ export function ExportButton({
         // 移除所有 <use> 元素（它们引用外部资源）
         clonedSvg.querySelectorAll("use").forEach(el => el.remove());
         
-        // 移除所有 <style> 元素中的 @import 和 url() 引用
-        clonedSvg.querySelectorAll("style").forEach(el => {
-          let css = el.textContent || "";
-          // 移除 @import 语句
-          css = css.replace(/@import[^;]+;/g, "");
-          // 移除 url() 引用
-          css = css.replace(/url\([^)]+\)/g, "none");
-          el.textContent = css;
+        // 内联所有计算样式到元素上
+        const allElements = clonedSvg.querySelectorAll("*");
+        allElements.forEach(el => {
+          if (el instanceof Element) {
+            const computedStyle = window.getComputedStyle(el);
+            const importantStyles = [
+              "fill", "stroke", "stroke-width", "stroke-dasharray",
+              "font-family", "font-size", "font-weight", "color",
+              "background", "background-color", "opacity",
+              "border", "border-color", "border-width"
+            ];
+            
+            importantStyles.forEach(prop => {
+              const value = computedStyle.getPropertyValue(prop);
+              if (value && value !== "none" && value !== "transparent") {
+                el.setAttribute(prop, value);
+              }
+            });
+          }
+        });
+        
+        // 移除所有 <style> 元素（已经内联样式了）
+        clonedSvg.querySelectorAll("style").forEach(el => el.remove());
+        
+        // 移除所有 class 属性（已经内联样式了）
+        clonedSvg.querySelectorAll("[class]").forEach(el => {
+          el.removeAttribute("class");
         });
         
         // 移除所有 xlink:href 属性
@@ -129,46 +148,6 @@ export function ExportButton({
             el.removeAttribute("href");
           }
         });
-        
-        // 添加内联样式，确保 SVG 独立可用
-        const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-        style.textContent = `
-          .node rect, .node circle, .node ellipse, .node polygon, .node path { 
-            fill: #1e293b; 
-            stroke: #8b5cf6; 
-            stroke-width: 2px; 
-          }
-          .nodeLabel, .label { 
-            fill: #e2e8f0; 
-            font-family: system-ui, -apple-system, sans-serif; 
-            font-size: 14px;
-          }
-          .edgePath .path { 
-            stroke: #64748b; 
-            stroke-width: 2px; 
-          }
-          .edgeLabel {
-            fill: #94a3b8;
-            font-size: 12px;
-          }
-          .cluster rect { 
-            fill: #0f172a; 
-            stroke: #475569; 
-            stroke-width: 1px; 
-          }
-          .cluster-label { 
-            fill: #e2e8f0; 
-            font-size: 14px;
-            font-weight: 600;
-          }
-          .label text, text { 
-            fill: #e2e8f0; 
-          }
-          .arrowheadPath {
-            fill: #64748b;
-          }
-        `;
-        clonedSvg.insertBefore(style, clonedSvg.firstChild);
         
         // 设置背景色
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -218,7 +197,38 @@ export function ExportButton({
         
         // 添加命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+        
+        // 内联所有计算样式到元素上（与 SVG 导出相同的逻辑）
+        const allElements = clonedSvg.querySelectorAll("*");
+        allElements.forEach(el => {
+          if (el instanceof Element) {
+            const computedStyle = window.getComputedStyle(el);
+            const importantStyles = [
+              "fill", "stroke", "stroke-width", "stroke-dasharray",
+              "font-family", "font-size", "font-weight", "color",
+              "background", "background-color", "opacity",
+              "border", "border-color", "border-width"
+            ];
+            
+            importantStyles.forEach(prop => {
+              const value = computedStyle.getPropertyValue(prop);
+              if (value && value !== "none" && value !== "transparent") {
+                el.setAttribute(prop, value);
+              }
+            });
+          }
+        });
+        
+        // 移除 class 属性
+        clonedSvg.querySelectorAll("[class]").forEach(el => {
+          el.removeAttribute("class");
+        });
+        
+        // 移除可能导致问题的元素
+        clonedSvg.querySelectorAll("use").forEach(el => el.remove());
+        clonedSvg.querySelectorAll("[xlink\\:href]").forEach(el => {
+          el.removeAttribute("xlink:href");
+        });
         
         // 序列化 SVG
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
@@ -229,7 +239,6 @@ export function ExportButton({
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${filename}</title>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -285,6 +294,15 @@ export function ExportButton({
       overflow-x: auto;
       white-space: pre-wrap;
     }
+    .note {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      background: #1e1e2e;
+      border-radius: 0.5rem;
+      border-left: 3px solid #8b5cf6;
+      color: #94a3b8;
+      font-size: 0.875rem;
+    }
   </style>
 </head>
 <body>
@@ -294,8 +312,11 @@ export function ExportButton({
       ${svgString}
     </div>
     <div class="code-section">
-      <h3>Mermaid 代码</h3>
-      <pre>${mermaidCode}</pre>
+      <h3>📝 Mermaid 源代码</h3>
+      <pre>${mermaidCode.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+      <div class="note">
+        💡 提示：可以将上面的 Mermaid 代码复制到支持 Mermaid 的编辑器中（如 VS Code + Mermaid 插件、Typora、Notion 等）进行编辑和渲染。
+      </div>
     </div>
   </div>
 </body>
