@@ -206,28 +206,9 @@ function sanitizeMermaidCode(code: string): string {
     console.log("After processing, first 300 chars:", cleanCode.substring(0, 300));
   }
   
-  // ===== 关键修复：始终确保代码有正确的缩进 =====
-  // Mermaid 要求 classDef、subgraph 等语句必须有缩进
-  console.log("Checking and fixing indentation...");
-  const codeLines = cleanCode.split('\n');
-  const indentedLines = codeLines.map((line, index) => {
-    const trimmed = line.trim();
-    // 空行保持
-    if (!trimmed) return '';
-    // 图表类型声明不缩进
-    if (DIAGRAM_KEYWORDS.some(kw => trimmed.toLowerCase().startsWith(kw.toLowerCase()))) {
-      return trimmed;
-    }
-    // end 不缩进
-    if (trimmed === 'end') {
-      return trimmed;
-    }
-    // 其他行缩进 2 空格
-    return '  ' + trimmed;
-  });
-  cleanCode = indentedLines.join('\n').trim();
-  
-  console.log("After indentation fix, first 300 chars:", cleanCode.substring(0, 300));
+  // 不再强制统一缩进，保留 LLM 生成的原始缩进结构
+  // 因为嵌套的 subgraph 需要不同层级的缩进
+  console.log("Preserving original indentation structure...");
   
   // 输出处理后的代码预览（显示换行符）
   console.log("Processed code first 500 chars with visible newlines:", 
@@ -610,11 +591,13 @@ function sanitizeMermaidCode(code: string): string {
   if (!cleanCode.toLowerCase().includes("erdiagram")) {
     cleanCode = cleanCode.replace(/\[([^\]]*)\]/g, (match, content) => {
       let fixed = content;
-      // 只移除尖括号和大括号（除非是菱形或六边形节点）
-      // 注意：不要替换英文括号 () ，因为它们用于圆柱形 [(...)] 和圆形 ((...)) 节点
-      fixed = fixed.replace(/[<>\\\/]/g, "");
+      // 只移除尖括号（可能导致 HTML 解析问题）
+      // 注意：保留斜杠，因为 IP 地址 CIDR 表示法需要它（如 10.0.0.0/16）
+      fixed = fixed.replace(/[<>]/g, "");
       // 保留管道符，但如果有多个可以用空格分隔
       fixed = fixed.replace(/\|+/g, " ");
+      // 移除反斜杠（可能导致转义问题），但保留正斜杠（用于 IP CIDR、日期等）
+      fixed = fixed.replace(/\\/g, "");
       return `[${fixed}]`;
     });
   }
@@ -783,9 +766,9 @@ export function MermaidRenderer({
     setIsDragging(false);
   };
 
-  // 滚轮缩放
+  // 滚轮缩放 - 使用 CSS touch-action 而非 preventDefault 避免被动事件监听器问题
   const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
+    // 不需要 preventDefault，CSS touch-action 已处理
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
     setScale(prev => Math.max(0.3, Math.min(3, prev + delta)));
   };
@@ -997,38 +980,17 @@ export function MermaidRenderer({
       processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
       
-      // 修复 SVG 布局问题
-      // Mermaid 有时会生成负值的 viewBox 或 transform，导致元素位置错误
-      // 1. 修复 viewBox：确保 min-x 和 min-y 非负
+      // 修复 SVG viewBox 中的负值
+      // Mermaid 有时会生成负值的 viewBox，但现代浏览器通常能正确处理
+      // 这里只记录日志，不做修改，让浏览器自己处理
       const viewBoxMatch = processedSvg.match(/viewBox="([^"]+)"/);
       if (viewBoxMatch) {
         const viewBoxParts = viewBoxMatch[1].split(/\s+/).map(Number);
         if (viewBoxParts.length === 4) {
           const [minX, minY, width, height] = viewBoxParts;
-          // 如果 minX 或 minY 为负数，调整为 0
-          if (minX < 0 || minY < 0) {
-            const newMinX = Math.max(0, minX);
-            const newMinY = Math.max(0, minY);
-            const newViewBox = `${newMinX} ${newMinY} ${width} ${height}`;
-            processedSvg = processedSvg.replace(/viewBox="[^"]+"/, `viewBox="${newViewBox}"`);
-            console.log("Fixed viewBox:", viewBoxMatch[1], "->", newViewBox);
-          }
+          console.log("SVG viewBox:", { minX, minY, width, height });
         }
       }
-      
-      // 2. 修复负值的 transform translate
-      // 例如：transform="translate(-123.5, -45)" 调整为 translate(0, 0)
-      processedSvg = processedSvg.replace(/transform="translate\(([-\d.]+),\s*([-\d.]+)\)"/g, (match, x, y) => {
-        const numX = parseFloat(x);
-        const numY = parseFloat(y);
-        if (numX < 0 || numY < 0) {
-          const newX = Math.max(0, numX);
-          const newY = Math.max(0, numY);
-          console.log("Fixed transform:", match, "->", `transform="translate(${newX}, ${newY})"`);
-          return `transform="translate(${newX}, ${newY})"`;
-        }
-        return match;
-      });
       
       setSvgContent(processedSvg);
       setError(null);
@@ -1117,16 +1079,17 @@ export function MermaidRenderer({
           continue;
         }
         
-        // 简化节点定义
+        // 简化节点定义 - 保留斜杠（用于 IP CIDR 等）
         const simplifiedLine = line
-          // 移除节点文本中的所有特殊字符
+          // 移除节点文本中的特殊字符，但保留斜杠
           .replace(/(\w+)\[([^\]]+)\]/g, (match, id, text) => {
-            const clean = text.replace(/[,\(\)\{\}<>\/\\|]/g, ' ').replace(/\s+/g, ' ').trim();
+            // 保留斜杠、字母、数字、中文、空格、连字符、下划线、点
+            const clean = text.replace(/[,\(\)\{\}<>\\|]/g, ' ').replace(/\s+/g, ' ').trim();
             return `${id}[${clean}]`;
           })
           // 移除连接标签中的特殊字符
           .replace(/\|([^|]+)\|/g, (match, text) => {
-            const clean = text.replace(/[,\(\)\{\}<>\/\\|]/g, ' ').replace(/\s+/g, ' ').trim();
+            const clean = text.replace(/[,\(\)\{\}<>\\|]/g, ' ').replace(/\s+/g, ' ').trim();
             return `|${clean}|`;
           });
         
@@ -1255,6 +1218,7 @@ export function MermaidRenderer({
       <div 
         className="flex-1 overflow-hidden"
         onWheel={handleWheel}
+        style={{ touchAction: 'none' }}
       >
         <div
           ref={containerRef}
