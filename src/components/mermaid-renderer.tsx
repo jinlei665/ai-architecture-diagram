@@ -805,7 +805,7 @@ export function MermaidRenderer({
         lineColor: "#64748b",
         secondaryColor: "#1e293b",
         tertiaryColor: "#334155",
-        background: "transparent",
+        background: "#0a0a0f",
         mainBkg: "#1e293b",
         nodeBorder: "#8b5cf6",
         clusterBkg: "#0f172a",
@@ -820,11 +820,10 @@ export function MermaidRenderer({
         useMaxWidth: true,
         htmlLabels: true,
         curve: "basis",
-        padding: 25,
-        nodeSpacing: 60,
-        rankSpacing: 100,
-        diagramPadding: 30,
-        defaultRenderer: "dagre-wrapper", // 使用 dagre-wrapper 布局引擎，更好的层次布局
+        padding: 20,
+        nodeSpacing: 50,
+        rankSpacing: 80,
+        diagramPadding: 20,
       },
       sequence: {
         useMaxWidth: true,
@@ -847,7 +846,6 @@ export function MermaidRenderer({
       },
       securityLevel: "loose",
       logLevel: "error",
-      deterministicIds: true, // 确定性 ID，避免每次渲染不同
     });
   }, []);
 
@@ -998,6 +996,39 @@ export function MermaidRenderer({
       // 修复暗色主题下的文本颜色
       processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
+      
+      // 修复 SVG 布局问题
+      // Mermaid 有时会生成负值的 viewBox 或 transform，导致元素位置错误
+      // 1. 修复 viewBox：确保 min-x 和 min-y 非负
+      const viewBoxMatch = processedSvg.match(/viewBox="([^"]+)"/);
+      if (viewBoxMatch) {
+        const viewBoxParts = viewBoxMatch[1].split(/\s+/).map(Number);
+        if (viewBoxParts.length === 4) {
+          const [minX, minY, width, height] = viewBoxParts;
+          // 如果 minX 或 minY 为负数，调整为 0
+          if (minX < 0 || minY < 0) {
+            const newMinX = Math.max(0, minX);
+            const newMinY = Math.max(0, minY);
+            const newViewBox = `${newMinX} ${newMinY} ${width} ${height}`;
+            processedSvg = processedSvg.replace(/viewBox="[^"]+"/, `viewBox="${newViewBox}"`);
+            console.log("Fixed viewBox:", viewBoxMatch[1], "->", newViewBox);
+          }
+        }
+      }
+      
+      // 2. 修复负值的 transform translate
+      // 例如：transform="translate(-123.5, -45)" 调整为 translate(0, 0)
+      processedSvg = processedSvg.replace(/transform="translate\(([-\d.]+),\s*([-\d.]+)\)"/g, (match, x, y) => {
+        const numX = parseFloat(x);
+        const numY = parseFloat(y);
+        if (numX < 0 || numY < 0) {
+          const newX = Math.max(0, numX);
+          const newY = Math.max(0, numY);
+          console.log("Fixed transform:", match, "->", `transform="translate(${newX}, ${newY})"`);
+          return `transform="translate(${newX}, ${newY})"`;
+        }
+        return match;
+      });
       
       setSvgContent(processedSvg);
       setError(null);
