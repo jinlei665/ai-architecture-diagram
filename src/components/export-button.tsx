@@ -103,51 +103,9 @@ export function ExportButton({
         
         // 添加必要的命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
         
-        // 移除所有可能导致安全问题的属性
-        clonedSvg.removeAttribute("xmlns:xlink");
-        
-        // 处理所有 <use> 元素：将其替换为实际的内容
-        clonedSvg.querySelectorAll("use").forEach(useEl => {
-          const href = useEl.getAttribute("href") || useEl.getAttribute("xlink:href");
-          if (href && href.startsWith("#")) {
-            // 找到被引用的元素
-            const targetId = href.substring(1);
-            const targetElement = clonedSvg.querySelector(`#${targetId}`);
-            if (targetElement) {
-              // 克隆目标元素
-              const clonedTarget = targetElement.cloneNode(true) as SVGElement;
-              // 复制 use 元素的属性到克隆的元素
-              Array.from(useEl.attributes).forEach(attr => {
-                if (attr.name !== "href" && attr.name !== "xlink:href") {
-                  clonedTarget.setAttribute(attr.name, attr.value);
-                }
-              });
-              // 替换 use 元素
-              useEl.parentNode?.replaceChild(clonedTarget, useEl);
-            } else {
-              // 找不到目标元素，直接移除
-              useEl.remove();
-            }
-          } else {
-            // 外部引用，直接移除
-            useEl.remove();
-          }
-        });
-        
-        // 移除所有 xlink:href 属性
-        clonedSvg.querySelectorAll("[xlink\\:href]").forEach(el => {
-          el.removeAttribute("xlink:href");
-        });
-        clonedSvg.querySelectorAll("[href]").forEach(el => {
-          const href = el.getAttribute("href");
-          if (href?.startsWith("#")) {
-            // 移除内部引用（因为已经内联了）
-            el.removeAttribute("href");
-          }
-        });
-        
-        // 处理 style 标签中的内容，移除外部引用
+        // 处理 style 标签中的内容，只移除外部引用
         clonedSvg.querySelectorAll("style").forEach(el => {
           let css = el.textContent || "";
           // 移除 @import 语句
@@ -156,9 +114,6 @@ export function ExportButton({
           css = css.replace(/url\(['"]?https?:\/\/[^)]+['"]?\)/g, "none");
           el.textContent = css;
         });
-        
-        // 移除可能导致问题的 transform 属性（如果它们引用了外部元素）
-        // 但保留正常的 transform（如 translate、scale 等）
         
         // 设置背景色
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -170,7 +125,7 @@ export function ExportButton({
         // 序列化为字符串，使用 XMLSerializer
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
         
-        // 使用 data URL 而不是 blob URL，避免安全限制
+        // 使用 data URL 导出
         const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
         
         downloadFile(dataUrl, `${filename}.svg`);
@@ -208,47 +163,9 @@ export function ExportButton({
         
         // 添加命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
         
-        // 处理所有 <use> 元素：将其替换为实际的内容
-        clonedSvg.querySelectorAll("use").forEach(useEl => {
-          const href = useEl.getAttribute("href") || useEl.getAttribute("xlink:href");
-          if (href && href.startsWith("#")) {
-            // 找到被引用的元素
-            const targetId = href.substring(1);
-            const targetElement = clonedSvg.querySelector(`#${targetId}`);
-            if (targetElement) {
-              // 克隆目标元素
-              const clonedTarget = targetElement.cloneNode(true) as SVGElement;
-              // 复制 use 元素的属性到克隆的元素
-              Array.from(useEl.attributes).forEach(attr => {
-                if (attr.name !== "href" && attr.name !== "xlink:href") {
-                  clonedTarget.setAttribute(attr.name, attr.value);
-                }
-              });
-              // 替换 use 元素
-              useEl.parentNode?.replaceChild(clonedTarget, useEl);
-            } else {
-              // 找不到目标元素，直接移除
-              useEl.remove();
-            }
-          } else {
-            // 外部引用，直接移除
-            useEl.remove();
-          }
-        });
-        
-        // 移除所有 xlink:href 属性
-        clonedSvg.querySelectorAll("[xlink\\:href]").forEach(el => {
-          el.removeAttribute("xlink:href");
-        });
-        clonedSvg.querySelectorAll("[href]").forEach(el => {
-          const href = el.getAttribute("href");
-          if (href?.startsWith("#")) {
-            el.removeAttribute("href");
-          }
-        });
-        
-        // 处理 style 标签中的内容，移除外部引用
+        // 处理 style 标签中的内容，只移除外部引用
         clonedSvg.querySelectorAll("style").forEach(el => {
           let css = el.textContent || "";
           // 移除 @import 语句
