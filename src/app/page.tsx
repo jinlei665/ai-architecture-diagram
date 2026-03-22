@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MermaidRenderer } from "@/components/mermaid-renderer";
+import { MermaidViewer } from "@/components/mermaid-viewer";
 import { RecommendationPanel } from "@/components/recommendation-panel";
 import { ExportButton } from "@/components/export-button";
 import {
@@ -371,10 +371,10 @@ export default function Home() {
                   {activeTab === "diagram" ? (
                     <div
                       ref={diagramRef}
-                      className="flex-1 min-h-[400px] bg-[#0e0e14] p-4 overflow-auto"
+                      className="flex-1 bg-[#0e0e14]"
                     >
                       {mermaidCode ? (
-                        <MermaidRenderer code={mermaidCode} animated />
+                        <MermaidViewer code={mermaidCode} className="h-full w-full" />
                       ) : isGenerating ? (
                         <div className="h-full flex items-center justify-center">
                           <div className="text-center">
