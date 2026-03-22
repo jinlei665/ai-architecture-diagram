@@ -1196,7 +1196,7 @@ export function MermaidRenderer({
 
   // 渲染图表
   return (
-    <div className={`relative w-full h-full flex flex-col ${className}`}>
+    <div className={`relative w-full h-full overflow-hidden ${className}`}>
       {/* 缩放控制按钮 */}
       <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-black/60 backdrop-blur-sm rounded-lg p-1 border border-white/10">
         <button
@@ -1231,23 +1231,22 @@ export function MermaidRenderer({
         </button>
       </div>
       
-      {/* 图表容器 - 使用 overflow-auto 允许滚动 */}
+      {/* 图表容器 */}
       <div 
-        className="flex-1 overflow-auto"
+        ref={containerRef}
+        className="mermaid-container w-full h-full flex items-center justify-center overflow-auto"
         onWheel={handleWheel}
         style={{ touchAction: 'none' }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
       >
         <div
-          ref={containerRef}
-          className={`mermaid-container w-full h-full flex items-center justify-center ${isDragging ? 'cursor-grabbing' : scale > 1 ? 'cursor-grab' : ''}`}
           style={{
             transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-            transformOrigin: 'top center',
+            transformOrigin: 'center center',
           }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
           dangerouslySetInnerHTML={{ __html: svgContent }}
         />
       </div>

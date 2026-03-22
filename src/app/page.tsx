@@ -367,11 +367,11 @@ export default function Home() {
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   {activeTab === "diagram" ? (
                     <div
                       ref={diagramRef}
-                      className="flex-1 min-h-0 bg-[#0e0e14]"
+                      className="flex-1 min-h-0 bg-[#0e0e14] overflow-hidden"
                     >
                       {mermaidCode ? (
                         <MermaidRenderer code={mermaidCode} animated className="h-full w-full" />
