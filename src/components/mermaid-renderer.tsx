@@ -981,15 +981,42 @@ export function MermaidRenderer({
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
       
       // 修复 SVG viewBox 中的负值
-      // Mermaid 有时会生成负值的 viewBox，但现代浏览器通常能正确处理
-      // 这里只记录日志，不做修改，让浏览器自己处理
+      // Mermaid 生成的 viewBox 有时有负值（如 -12 -12），需要调整
       const viewBoxMatch = processedSvg.match(/viewBox="([^"]+)"/);
       if (viewBoxMatch) {
         const viewBoxParts = viewBoxMatch[1].split(/\s+/).map(Number);
         if (viewBoxParts.length === 4) {
           const [minX, minY, width, height] = viewBoxParts;
-          console.log("SVG viewBox:", { minX, minY, width, height });
+          console.log("Original viewBox:", { minX, minY, width, height });
+          
+          // 如果有负值，调整 viewBox 从 0,0 开始
+          if (minX < 0 || minY < 0) {
+            const newMinX = 0;
+            const newMinY = 0;
+            const newWidth = width + Math.abs(minX);
+            const newHeight = height + Math.abs(minY);
+            const newViewBox = `${newMinX} ${newMinY} ${newWidth} ${newHeight}`;
+            
+            // 替换 viewBox
+            processedSvg = processedSvg.replace(
+              /viewBox="[^"]+"/, 
+              `viewBox="${newViewBox}"`
+            );
+            
+            console.log("Fixed viewBox:", newViewBox);
+          }
         }
+      }
+      
+      // 移除 SVG 上的 max-width style，改用 CSS 控制
+      processedSvg = processedSvg.replace(
+        /style="max-width:\s*[^;]+;?\s*"/,
+        'style="width: 100%; height: auto;"'
+      );
+      
+      // 确保 SVG 有合适的 class
+      if (!processedSvg.includes('class="mermaid-svg"')) {
+        processedSvg = processedSvg.replace("<svg ", '<svg class="mermaid-svg" ');
       }
       
       setSvgContent(processedSvg);
@@ -1239,13 +1266,21 @@ export function MermaidRenderer({
         .mermaid-container {
           --anim-duration: 0.5s;
           --anim-easing: cubic-bezier(0.22, 1, 0.36, 1);
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
         
         /* SVG 整体动画 */
         .mermaid-container svg {
           animation: fadeInScale var(--anim-duration) ease-out forwards;
           max-width: 100%;
+          max-height: 100%;
+          width: auto;
           height: auto;
+          display: block;
         }
         
         @keyframes fadeInScale {

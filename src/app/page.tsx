@@ -331,9 +331,9 @@ export default function Home() {
         {/* Right Panel - Output */}
         <main className="flex-1 flex flex-col min-w-0 bg-[#0a0a0f] overflow-hidden">
           {hasContent ? (
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto flex flex-col">
               {/* Diagram Area */}
-              <div className="min-h-[500px] flex flex-col">
+              <div className="flex-1 min-h-[500px] flex flex-col">
                 {/* Toolbar - Sticky */}
                 <div className="sticky top-0 z-10 px-6 py-3 border-b border-white/5 flex items-center justify-between bg-[#0a0a0f]">
                   <div className="flex items-center gap-1 bg-[#14141c] rounded-lg p-1">
@@ -367,11 +367,11 @@ export default function Home() {
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 min-h-[400px]">
+                <div className="flex-1 min-h-[400px] flex flex-col">
                   {activeTab === "diagram" ? (
                     <div
                       ref={diagramRef}
-                      className="h-full min-h-[400px] bg-[#0e0e14] p-6"
+                      className="flex-1 min-h-[400px] bg-[#0e0e14] p-4 overflow-auto"
                     >
                       {mermaidCode ? (
                         <MermaidRenderer code={mermaidCode} animated />
@@ -385,8 +385,8 @@ export default function Home() {
                       ) : null}
                     </div>
                   ) : (
-                    <div className="h-full min-h-[400px] bg-[#0e0e14] p-6">
-                      <pre className="text-sm text-slate-300 font-mono">
+                    <div className="flex-1 min-h-[400px] bg-[#0e0e14] p-4 overflow-auto">
+                      <pre className="text-sm text-slate-300 font-mono whitespace-pre-wrap">
                         <code>{mermaidCode || "暂无代码"}</code>
                       </pre>
                     </div>
