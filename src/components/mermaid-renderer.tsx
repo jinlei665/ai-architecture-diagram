@@ -898,9 +898,11 @@ export function MermaidRenderer({
     const complete = isCodeComplete(code);
     
     if (!complete) {
+      // 代码还在生成中，设置加载状态但不清空已有内容
+      // 这样可以避免在流式生成过程中闪烁
       setIsLoading(true);
       setError(null);
-      setSvgContent("");
+      // 不要清空 svgContent，保留之前的渲染结果
       return;
     }
 

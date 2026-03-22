@@ -449,80 +449,27 @@ ${SYNTAX_RULES}
    ||--|{ 一对多
    }|--|{ 多对多
    ||--o{ 一对零或多
-   }|--o{ 零或多对零或多
 
-4. 常用字段类型：
-   string, int, decimal, datetime, boolean, text
+4. 常用字段类型：string, int, decimal, datetime, boolean, text
 
-【完整示例 - 电商数据库ER图】
+【重要限制】
+- 最多生成 4-5 个实体
+- 每个实体最多 6-8 个字段
+- 不要输出过多内容，保持简洁
+
+【示例】
 erDiagram
   USER ||--o{ ORDER : places
   USER {
     string id PK
     string username UK
     string email UK
-    string phone
-    string password_hash
-    datetime created_at
-    datetime updated_at
   }
-  
-  ORDER ||--|{ ORDER_ITEM : contains
   ORDER {
     string id PK
     string user_id FK
     decimal total_amount
-    string status
-    string shipping_address
-    datetime created_at
-    datetime paid_at
   }
-  
-  ORDER_ITEM }|--|| PRODUCT : includes
-  ORDER_ITEM {
-    string id PK
-    string order_id FK
-    string product_id FK
-    int quantity
-    decimal unit_price
-    decimal subtotal
-  }
-  
-  PRODUCT ||--o{ ORDER_ITEM : ordered
-  PRODUCT {
-    string id PK
-    string name
-    text description
-    decimal price
-    int stock
-    string category_id FK
-    string image_url
-    datetime created_at
-  }
-  
-  CATEGORY ||--o{ PRODUCT : contains
-  CATEGORY {
-    string id PK
-    string name
-    string parent_id FK
-    int sort_order
-  }
-  
-  PAYMENT ||--|| ORDER : pays_for
-  PAYMENT {
-    string id PK
-    string order_id FK
-    decimal amount
-    string method
-    string status
-    string transaction_id
-    datetime paid_at
-  }
-
-【注意事项】
-- 每个字段只能有一个约束（PK/FK/UK）
-- 外键字段必须在被引用表中存在对应的主键
-- 关系定义必须在实体定义之前或之后，不能穿插
 `;
 
 // 状态图专用提示词
@@ -745,6 +692,7 @@ export async function POST(request: NextRequest) {
 
           let mermaidCode = "";
           let isControllerClosed = false;
+          let chunkCount = 0;
 
           const diagramStream = client.stream(diagramMessages, {
             temperature: 0.3,
@@ -752,6 +700,7 @@ export async function POST(request: NextRequest) {
 
           try {
             for await (const chunk of diagramStream) {
+              chunkCount++;
               if (chunk.content && !isControllerClosed) {
                 const content = chunk.content.toString();
                 mermaidCode += content;
@@ -762,6 +711,7 @@ export async function POST(request: NextRequest) {
                 );
               }
             }
+            console.log("Diagram stream completed. Total chunks:", chunkCount, "Total length:", mermaidCode.length);
           } catch (streamError) {
             console.error("Stream error:", streamError);
             isControllerClosed = true;
@@ -772,6 +722,11 @@ export async function POST(request: NextRequest) {
           console.log("Total length:", mermaidCode.length);
           console.log("Newline count:", (mermaidCode.match(/\n/g) || []).length);
           console.log("First 500 chars:", mermaidCode.substring(0, 500));
+          console.log("Last 200 chars:", mermaidCode.substring(Math.max(0, mermaidCode.length - 200)));
+          // 检查是否包含完整的 ER 图实体定义（检查大括号配对）
+          const openBraces = (mermaidCode.match(/\{/g) || []).length;
+          const closeBraces = (mermaidCode.match(/\}/g) || []).length;
+          console.log("Braces count: { =", openBraces, ", } =", closeBraces);
           console.log("======================");
 
           // 发送图表完成信号（仅在控制器未关闭时）
