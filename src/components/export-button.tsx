@@ -100,17 +100,47 @@ export function ExportButton({
         clonedSvg.setAttribute("width", String(width));
         clonedSvg.setAttribute("height", String(height));
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-        
-        // 添加必要的命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
         
-        // 处理 style 标签中的内容，只移除外部引用
+        // 内联所有样式到元素上
+        const allElements = clonedSvg.querySelectorAll("*");
+        allElements.forEach(el => {
+          if (el instanceof SVGElement) {
+            const computedStyle = window.getComputedStyle(el);
+            
+            // 获取重要的样式属性（不包括 transform，因为 SVG 使用属性而不是 CSS transform）
+            const styleProperties = [
+              "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
+              "font-family", "font-size", "font-weight", "font-style",
+              "opacity", "fill-opacity", "stroke-opacity"
+            ];
+            
+            const styleObj: Record<string, string> = {};
+            
+            styleProperties.forEach(prop => {
+              const value = computedStyle.getPropertyValue(prop);
+              if (value && value !== "none" && value !== "" && value !== "normal") {
+                styleObj[prop] = value;
+              }
+            });
+            
+            // 将样式设置为内联 style 属性
+            if (Object.keys(styleObj).length > 0) {
+              const styleStr = Object.entries(styleObj)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join("; ");
+              el.setAttribute("style", styleStr);
+            }
+            
+            // 保留原始的 transform 属性（这是 SVG 的定位关键）
+            // 不要用 CSS transform 覆盖它
+          }
+        });
+        
+        // 移除所有外部引用的样式
         clonedSvg.querySelectorAll("style").forEach(el => {
           let css = el.textContent || "";
-          // 移除 @import 语句
           css = css.replace(/@import[^;]+;/g, "");
-          // 移除 url() 中的外部引用
           css = css.replace(/url\(['"]?https?:\/\/[^)]+['"]?\)/g, "none");
           el.textContent = css;
         });
@@ -122,7 +152,7 @@ export function ExportButton({
         background.setAttribute("fill", "#0a0a0f");
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
-        // 序列化为字符串，使用 XMLSerializer
+        // 序列化为字符串
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
         
         // 使用 data URL 导出
@@ -160,17 +190,42 @@ export function ExportButton({
         clonedSvg.setAttribute("width", String(width));
         clonedSvg.setAttribute("height", String(height));
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-        
-        // 添加命名空间
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        clonedSvg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
         
-        // 处理 style 标签中的内容，只移除外部引用
+        // 内联所有样式到元素上
+        const allElements = clonedSvg.querySelectorAll("*");
+        allElements.forEach(el => {
+          if (el instanceof SVGElement) {
+            const computedStyle = window.getComputedStyle(el);
+            
+            const styleProperties = [
+              "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
+              "font-family", "font-size", "font-weight", "font-style",
+              "opacity", "fill-opacity", "stroke-opacity"
+            ];
+            
+            const styleObj: Record<string, string> = {};
+            
+            styleProperties.forEach(prop => {
+              const value = computedStyle.getPropertyValue(prop);
+              if (value && value !== "none" && value !== "" && value !== "normal") {
+                styleObj[prop] = value;
+              }
+            });
+            
+            if (Object.keys(styleObj).length > 0) {
+              const styleStr = Object.entries(styleObj)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join("; ");
+              el.setAttribute("style", styleStr);
+            }
+          }
+        });
+        
+        // 移除外部引用的样式
         clonedSvg.querySelectorAll("style").forEach(el => {
           let css = el.textContent || "";
-          // 移除 @import 语句
           css = css.replace(/@import[^;]+;/g, "");
-          // 移除 url() 中的外部引用
           css = css.replace(/url\(['"]?https?:\/\/[^)]+['"]?\)/g, "none");
           el.textContent = css;
         });
