@@ -175,26 +175,26 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="flex flex-col">
       {/* Summary */}
-      <div className="shrink-0 mb-3">
+      <div className="mb-3">
         <div className="flex items-center gap-2 mb-1 text-violet-400">
           <Lightbulb className="h-4 w-4" />
           <span className="text-sm font-medium">架构概述</span>
         </div>
-        <p className="text-sm text-slate-400 leading-relaxed pl-6 line-clamp-2">
+        <p className="text-sm text-slate-400 leading-relaxed pl-6">
           {data.summary}
         </p>
       </div>
 
       {/* Key Points - 可展开 */}
       {data.keyPoints && data.keyPoints.length > 0 && (
-        <div className="shrink-0 mb-3">
+        <div className="mb-3">
           <div className="flex items-center gap-2 mb-1 text-amber-400">
             <Zap className="h-4 w-4" />
             <span className="text-sm font-medium">关键要点</span>
           </div>
-          <div className="space-y-1 pl-6 max-h-20 overflow-y-auto">
+          <div className="space-y-1 pl-6">
             {data.keyPoints.map((point, index) => {
               const isExpanded = expandedKeyPoints.has(index);
               const colonIndex = point.indexOf("：");
@@ -234,10 +234,10 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
         </div>
       )}
 
-      {/* Tabs - 使用 flex-1 和 overflow-hidden */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <Tabs defaultValue="techStack" className="h-full flex flex-col overflow-hidden">
-          <TabsList className="shrink-0 grid grid-cols-4 h-8 bg-white/5 p-0.5 rounded-lg mb-2 w-full">
+      {/* Tabs - 自适应高度 */}
+      <div className="flex flex-col">
+        <Tabs defaultValue="techStack" className="flex flex-col">
+          <TabsList className="grid grid-cols-4 h-8 bg-white/5 p-0.5 rounded-lg mb-2 w-full">
             <TabsTrigger 
               value="techStack" 
               className="text-[11px] h-7 px-1 data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-400 text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1"
@@ -268,7 +268,7 @@ export function RecommendationPanel({ content }: RecommendationPanelProps) {
             </TabsTrigger>
           </TabsList>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+          <div className="pr-1">
             <TabsContent value="techStack" className="m-0 space-y-1.5 focus:outline-none">
               {data.techStack?.map((tech, index) => {
                 const isExpanded = expandedTechs.has(index);
