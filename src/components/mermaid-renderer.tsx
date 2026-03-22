@@ -829,32 +829,24 @@ export function MermaidRenderer({
         nodeTextColor: "#e2e8f0",
       },
       flowchart: {
-        useMaxWidth: true,
+        useMaxWidth: false,
         htmlLabels: true,
         curve: "basis",
-        padding: 20,
-        nodeSpacing: 50,
-        rankSpacing: 80,
-        diagramPadding: 20,
+        padding: 15,
       },
       sequence: {
-        useMaxWidth: true,
-        diagramMarginX: 50,
+        useMaxWidth: false,
+        diagramMarginX: 10,
         diagramMarginY: 10,
-        actorMargin: 70,
-        width: 180,
+        actorMargin: 50,
+        width: 150,
         height: 65,
-        boxMargin: 10,
-        boxTextMargin: 5,
-        noteMargin: 10,
-        messageMargin: 35,
-        mirrorActors: false,
       },
       class: {
-        useMaxWidth: true,
+        useMaxWidth: false,
       },
       er: {
-        useMaxWidth: true,
+        useMaxWidth: false,
       },
       securityLevel: "loose",
       logLevel: "error",
@@ -997,56 +989,25 @@ export function MermaidRenderer({
       
       console.log("SVG appears valid, processing...");
       
-      // 添加动画类
-      if (animated) {
-        processedSvg = processedSvg.replace("<svg ", `<svg class="mermaid-svg" `);
-        processedSvg = processedSvg.replace(/class="node/g, `class="node node-animate`);
-        processedSvg = processedSvg.replace(/class="edgePath/g, `class="edgePath edge-animate`);
-        processedSvg = processedSvg.replace(/class="cluster/g, `class="cluster cluster-animate`);
-      }
+      // 调试：打印 SVG 的关键结构
+      const viewBoxMatch = processedSvg.match(/viewBox="([^"]+)"/);
+      const widthMatch = processedSvg.match(/width="([^"]+)"/);
+      const heightMatch = processedSvg.match(/height="([^"]+)"/);
+      const gTransformMatch = processedSvg.match(/<g[^>]*transform="([^"]+)"/);
+      console.log("SVG viewBox:", viewBoxMatch ? viewBoxMatch[1] : "not found");
+      console.log("SVG width:", widthMatch ? widthMatch[1] : "not found");
+      console.log("SVG height:", heightMatch ? heightMatch[1] : "not found");
+      console.log("First g transform:", gTransformMatch ? gTransformMatch[1] : "not found");
+      
+      // 打印 SVG 开头部分
+      console.log("SVG start (500 chars):", processedSvg.substring(0, 500));
       
       // 修复暗色主题下的文本颜色
       processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
       processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
       
-      // 修复 SVG viewBox 中的负值
-      // Mermaid 生成的 viewBox 有时有负值（如 -12 -12），需要调整
-      const viewBoxMatch = processedSvg.match(/viewBox="([^"]+)"/);
-      if (viewBoxMatch) {
-        const viewBoxParts = viewBoxMatch[1].split(/\s+/).map(Number);
-        if (viewBoxParts.length === 4) {
-          const [minX, minY, width, height] = viewBoxParts;
-          console.log("Original viewBox:", { minX, minY, width, height });
-          
-          // 如果有负值，调整 viewBox 从 0,0 开始
-          if (minX < 0 || minY < 0) {
-            const newMinX = 0;
-            const newMinY = 0;
-            const newWidth = width + Math.abs(minX);
-            const newHeight = height + Math.abs(minY);
-            const newViewBox = `${newMinX} ${newMinY} ${newWidth} ${newHeight}`;
-            
-            // 替换 viewBox
-            processedSvg = processedSvg.replace(
-              /viewBox="[^"]+"/, 
-              `viewBox="${newViewBox}"`
-            );
-            
-            console.log("Fixed viewBox:", newViewBox);
-          }
-        }
-      }
-      
-      // 移除 SVG 上的 max-width style，改用 CSS 控制
-      processedSvg = processedSvg.replace(
-        /style="max-width:\s*[^;]+;?\s*"/,
-        'style="width: 100%; height: auto;"'
-      );
-      
-      // 确保 SVG 有合适的 class
-      if (!processedSvg.includes('class="mermaid-svg"')) {
-        processedSvg = processedSvg.replace("<svg ", '<svg class="mermaid-svg" ');
-      }
+      // 不要修改 viewBox！修改 viewBox 会破坏内部元素的定位
+      // Mermaid 生成的 SVG 内部坐标是基于原始 viewBox 的
       
       setSvgContent(processedSvg);
       setError(null);
