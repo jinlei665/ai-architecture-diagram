@@ -43,9 +43,16 @@ function isCodeComplete(code: string): boolean {
   if (!hasDiagramType) return false;
   
   // ===== 新增：检查代码是否太短（可能还在生成中）=====
-  // 对于 flowchart，通常至少需要 200 个字符才能有基本内容
-  if (trimmed.length < 200) {
-    console.log("Code too short, likely incomplete:", trimmed.length);
+  // 对于 flowchart/graph 等复杂图表，通常至少需要 200 个字符才能有基本内容
+  // 但对于 ER 图、pie 图等简单图表，可能只需要 50-100 个字符
+  const simpleDiagramTypes = ['erDiagram', 'pie', 'mindmap', 'gitGraph'];
+  const isSimpleDiagram = simpleDiagramTypes.some(type => 
+    trimmed.toLowerCase().includes(type.toLowerCase())
+  );
+  
+  const minRequiredLength = isSimpleDiagram ? 50 : 200;
+  if (trimmed.length < minRequiredLength) {
+    console.log(`Code too short (${trimmed.length} < ${minRequiredLength}), likely incomplete`);
     return false;
   }
   
@@ -847,6 +854,11 @@ export function MermaidRenderer({
       },
       er: {
         useMaxWidth: false,
+        minEntityWidth: 100,
+        minEntityHeight: 75,
+        entityPadding: 15,
+        stroke: "#8b5cf6",
+        fill: "#1e293b",
       },
       securityLevel: "loose",
       logLevel: "error",
