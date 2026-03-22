@@ -43,8 +43,8 @@ function isCodeComplete(code: string): boolean {
   if (!hasDiagramType) return false;
   
   // ===== 新增：检查代码是否太短（可能还在生成中）=====
-  // 对于 flowchart，通常至少需要 100 个字符才能有基本内容
-  if (trimmed.length < 100) {
+  // 对于 flowchart，通常至少需要 200 个字符才能有基本内容
+  if (trimmed.length < 200) {
     console.log("Code too short, likely incomplete:", trimmed.length);
     return false;
   }
@@ -99,11 +99,40 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
-  // 检查是否有未闭合的括号或引号
+  // 检查是否有未闭合的方括号 []
   const openBrackets = (trimmed.match(/\[/g) || []).length;
   const closeBrackets = (trimmed.match(/\]/g) || []).length;
   if (openBrackets !== closeBrackets) {
-    console.log("Unbalanced brackets:", openBrackets, closeBrackets);
+    console.log("Unbalanced square brackets:", openBrackets, closeBrackets);
+    return false;
+  }
+  
+  // 检查是否有未闭合的圆括号 () - 用于圆形节点 ((...))
+  const openParens = (trimmed.match(/\(/g) || []).length;
+  const closeParens = (trimmed.match(/\)/g) || []).length;
+  if (openParens !== closeParens) {
+    console.log("Unbalanced parentheses:", openParens, closeParens);
+    return false;
+  }
+  
+  // 检查是否有未闭合的大括号 {} - 用于菱形节点 {...}
+  const openBraces = (trimmed.match(/\{/g) || []).length;
+  const closeBraces = (trimmed.match(/\}/g) || []).length;
+  if (openBraces !== closeBraces) {
+    console.log("Unbalanced braces:", openBraces, closeBraces);
+    return false;
+  }
+  
+  // 检查是否有未闭合的引号
+  const doubleQuotes = (trimmed.match(/"/g) || []).length;
+  if (doubleQuotes % 2 !== 0) {
+    console.log("Unbalanced double quotes");
+    return false;
+  }
+  
+  const singleQuotes = (trimmed.match(/'/g) || []).length;
+  if (singleQuotes % 2 !== 0) {
+    console.log("Unbalanced single quotes");
     return false;
   }
   
@@ -1261,82 +1290,6 @@ export function MermaidRenderer({
           dangerouslySetInnerHTML={{ __html: svgContent }}
         />
       </div>
-      
-      <style jsx global>{`
-        .mermaid-container {
-          --anim-duration: 0.5s;
-          --anim-easing: cubic-bezier(0.22, 1, 0.36, 1);
-          min-width: 100%;
-          min-height: 100%;
-          padding: 20px;
-        }
-        
-        /* SVG 整体动画 */
-        .mermaid-container svg {
-          animation: fadeInScale var(--anim-duration) ease-out forwards;
-          display: block;
-        }
-        
-        @keyframes fadeInScale {
-          from { opacity: 0; transform: scale(0.98); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        
-        /* 节点动画 */
-        .node-animate {
-          animation: nodeReveal var(--anim-duration) var(--anim-easing) forwards;
-          opacity: 0;
-        }
-        
-        @keyframes nodeReveal {
-          from { opacity: 0; transform: translateY(-8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        
-        /* 节点悬停效果 */
-        .node-animate:hover {
-          filter: drop-shadow(0 4px 12px rgba(139, 92, 246, 0.3));
-          cursor: pointer;
-          transition: filter 0.2s ease;
-        }
-        
-        /* 边线动画 */
-        .edge-animate {
-          animation: edgeDraw 0.8s ease-out forwards;
-          opacity: 0;
-        }
-        
-        @keyframes edgeDraw {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        
-        /* 集群/容器动画 */
-        .cluster-animate {
-          animation: clusterFade var(--anim-duration) ease-out forwards;
-          opacity: 0;
-        }
-        
-        @keyframes clusterFade {
-          from { opacity: 0; transform: scale(0.99); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        
-        /* 依次出现延迟 */
-        .node-animate:nth-child(1) { animation-delay: 0.05s; }
-        .node-animate:nth-child(2) { animation-delay: 0.1s; }
-        .node-animate:nth-child(3) { animation-delay: 0.15s; }
-        .node-animate:nth-child(4) { animation-delay: 0.2s; }
-        .node-animate:nth-child(5) { animation-delay: 0.25s; }
-        .node-animate:nth-child(6) { animation-delay: 0.3s; }
-        .node-animate:nth-child(n+7) { animation-delay: 0.35s; }
-        
-        .edge-animate:nth-child(1) { animation-delay: 0.3s; }
-        .edge-animate:nth-child(n+2) { animation-delay: 0.4s; }
-        
-        .cluster-animate:nth-child(1) { animation-delay: 0s; }
-        .cluster-animate:nth-child(n+2) { animation-delay: 0.05s; }
-      `}</style>
     </div>
   );
 }

@@ -179,6 +179,76 @@ body {
   }
 }
 
+/* Mermaid 图表动画样式 */
+.mermaid-container {
+  --anim-duration: 0.5s;
+  --anim-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  min-width: 100%;
+  min-height: 100%;
+  padding: 20px;
+}
+
+.mermaid-container svg {
+  animation: mermaidFadeInScale var(--anim-duration) ease-out forwards;
+  display: block;
+}
+
+@keyframes mermaidFadeInScale {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.node-animate {
+  animation: nodeReveal var(--anim-duration) var(--anim-easing) forwards;
+  opacity: 0;
+}
+
+@keyframes nodeReveal {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.node-animate:hover {
+  filter: drop-shadow(0 4px 12px rgba(139, 92, 246, 0.3));
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.edge-animate {
+  animation: edgeDraw 0.8s ease-out forwards;
+  opacity: 0;
+}
+
+@keyframes edgeDraw {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.cluster-animate {
+  animation: clusterFade var(--anim-duration) ease-out forwards;
+  opacity: 0;
+}
+
+@keyframes clusterFade {
+  from { opacity: 0; transform: scale(0.99); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* 依次出现延迟 */
+.node-animate:nth-child(1) { animation-delay: 0.05s; }
+.node-animate:nth-child(2) { animation-delay: 0.1s; }
+.node-animate:nth-child(3) { animation-delay: 0.15s; }
+.node-animate:nth-child(4) { animation-delay: 0.2s; }
+.node-animate:nth-child(5) { animation-delay: 0.25s; }
+.node-animate:nth-child(6) { animation-delay: 0.3s; }
+.node-animate:nth-child(n+7) { animation-delay: 0.35s; }
+
+.edge-animate:nth-child(1) { animation-delay: 0.3s; }
+.edge-animate:nth-child(n+2) { animation-delay: 0.4s; }
+
+.cluster-animate:nth-child(1) { animation-delay: 0s; }
+.cluster-animate:nth-child(n+2) { animation-delay: 0.05s; }
+
 @keyframes shimmer {
   0% {
     background-position: -200% 0;
