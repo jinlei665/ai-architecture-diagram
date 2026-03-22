@@ -84,11 +84,10 @@ export function ExportButton({
 
     setExporting("svg");
     try {
-      // 直接获取 Mermaid 生成的 SVG 元素
       const svgElement = containerRef.current.querySelector("svg");
       
       if (svgElement) {
-        // 克隆 SVG 元素
+        // 完整克隆SVG，不修改任何结构
         const clonedSvg = svgElement.cloneNode(true) as SVGElement;
         
         // 获取实际尺寸
@@ -96,69 +95,85 @@ export function ExportButton({
         const width = Math.ceil(bbox.width);
         const height = Math.ceil(bbox.height);
         
-        // 设置明确的尺寸
+        // 设置尺寸
         clonedSvg.setAttribute("width", String(width));
         clonedSvg.setAttribute("height", String(height));
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         
-        // 内联所有样式到元素上
+        // 内联所有CSS样式到SVG中
+        // 这样可以确保SVG在本地打开时样式仍然生效
         const allElements = clonedSvg.querySelectorAll("*");
         allElements.forEach(el => {
           if (el instanceof SVGElement) {
             const computedStyle = window.getComputedStyle(el);
             
-            // 获取重要的样式属性（不包括 transform，因为 SVG 使用属性而不是 CSS transform）
-            const styleProperties = [
-              "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
-              "font-family", "font-size", "font-weight", "font-style",
-              "opacity", "fill-opacity", "stroke-opacity"
-            ];
+            // 收集所有非默认样式
+            const styles: string[] = [];
             
-            const styleObj: Record<string, string> = {};
-            
-            styleProperties.forEach(prop => {
-              const value = computedStyle.getPropertyValue(prop);
-              if (value && value !== "none" && value !== "" && value !== "normal") {
-                styleObj[prop] = value;
-              }
-            });
-            
-            // 将样式设置为内联 style 属性
-            if (Object.keys(styleObj).length > 0) {
-              const styleStr = Object.entries(styleObj)
-                .map(([key, value]) => `${key}: ${value}`)
-                .join("; ");
-              el.setAttribute("style", styleStr);
+            // 颜色和填充
+            const fill = computedStyle.getPropertyValue("fill");
+            if (fill && fill !== "none" && fill !== "rgb(0, 0, 0)") {
+              styles.push(`fill:${fill}`);
             }
             
-            // 保留原始的 transform 属性（这是 SVG 的定位关键）
-            // 不要用 CSS transform 覆盖它
+            const stroke = computedStyle.getPropertyValue("stroke");
+            if (stroke && stroke !== "none") {
+              styles.push(`stroke:${stroke}`);
+            }
+            
+            const strokeWidth = computedStyle.getPropertyValue("stroke-width");
+            if (strokeWidth && strokeWidth !== "0px") {
+              styles.push(`stroke-width:${strokeWidth}`);
+            }
+            
+            // 字体
+            const fontFamily = computedStyle.getPropertyValue("font-family");
+            if (fontFamily) {
+              styles.push(`font-family:${fontFamily}`);
+            }
+            
+            const fontSize = computedStyle.getPropertyValue("font-size");
+            if (fontSize) {
+              styles.push(`font-size:${fontSize}`);
+            }
+            
+            const fontWeight = computedStyle.getPropertyValue("font-weight");
+            if (fontWeight && fontWeight !== "400") {
+              styles.push(`font-weight:${fontWeight}`);
+            }
+            
+            // 透明度
+            const opacity = computedStyle.getPropertyValue("opacity");
+            if (opacity && opacity !== "1") {
+              styles.push(`opacity:${opacity}`);
+            }
+            
+            // 设置内联样式
+            if (styles.length > 0) {
+              el.setAttribute("style", styles.join(";"));
+            }
           }
         });
         
-        // 移除所有外部引用的样式
-        clonedSvg.querySelectorAll("style").forEach(el => {
-          let css = el.textContent || "";
-          css = css.replace(/@import[^;]+;/g, "");
-          css = css.replace(/url\(['"]?https?:\/\/[^)]+['"]?\)/g, "none");
-          el.textContent = css;
-        });
-        
-        // 设置背景色
+        // 添加背景
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         background.setAttribute("width", String(width));
         background.setAttribute("height", String(height));
         background.setAttribute("fill", "#0a0a0f");
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
-        // 序列化为字符串
+        // 序列化
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
         
-        // 使用 data URL 导出
-        const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgString);
+        // 使用 Blob URL（而不是 data URL）
+        const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
         
-        downloadFile(dataUrl, `${filename}.svg`);
+        downloadFile(url, `${filename}.svg`);
+        
+        // 延迟释放URL
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else {
         throw new Error("SVG element not found");
       }
@@ -175,62 +190,68 @@ export function ExportButton({
 
     setExporting("html");
     try {
-      // 获取已渲染的 SVG
       const svgElement = containerRef.current.querySelector("svg");
       
       if (svgElement) {
         const clonedSvg = svgElement.cloneNode(true) as SVGElement;
         
-        // 获取实际尺寸
         const bbox = svgElement.getBoundingClientRect();
         const width = Math.ceil(bbox.width);
         const height = Math.ceil(bbox.height);
         
-        // 设置明确的尺寸
         clonedSvg.setAttribute("width", String(width));
         clonedSvg.setAttribute("height", String(height));
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         
-        // 内联所有样式到元素上
+        // 内联样式（与SVG导出相同）
         const allElements = clonedSvg.querySelectorAll("*");
         allElements.forEach(el => {
           if (el instanceof SVGElement) {
             const computedStyle = window.getComputedStyle(el);
+            const styles: string[] = [];
             
-            const styleProperties = [
-              "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
-              "font-family", "font-size", "font-weight", "font-style",
-              "opacity", "fill-opacity", "stroke-opacity"
-            ];
+            const fill = computedStyle.getPropertyValue("fill");
+            if (fill && fill !== "none" && fill !== "rgb(0, 0, 0)") {
+              styles.push(`fill:${fill}`);
+            }
             
-            const styleObj: Record<string, string> = {};
+            const stroke = computedStyle.getPropertyValue("stroke");
+            if (stroke && stroke !== "none") {
+              styles.push(`stroke:${stroke}`);
+            }
             
-            styleProperties.forEach(prop => {
-              const value = computedStyle.getPropertyValue(prop);
-              if (value && value !== "none" && value !== "" && value !== "normal") {
-                styleObj[prop] = value;
-              }
-            });
+            const strokeWidth = computedStyle.getPropertyValue("stroke-width");
+            if (strokeWidth && strokeWidth !== "0px") {
+              styles.push(`stroke-width:${strokeWidth}`);
+            }
             
-            if (Object.keys(styleObj).length > 0) {
-              const styleStr = Object.entries(styleObj)
-                .map(([key, value]) => `${key}: ${value}`)
-                .join("; ");
-              el.setAttribute("style", styleStr);
+            const fontFamily = computedStyle.getPropertyValue("font-family");
+            if (fontFamily) {
+              styles.push(`font-family:${fontFamily}`);
+            }
+            
+            const fontSize = computedStyle.getPropertyValue("font-size");
+            if (fontSize) {
+              styles.push(`font-size:${fontSize}`);
+            }
+            
+            const fontWeight = computedStyle.getPropertyValue("font-weight");
+            if (fontWeight && fontWeight !== "400") {
+              styles.push(`font-weight:${fontWeight}`);
+            }
+            
+            const opacity = computedStyle.getPropertyValue("opacity");
+            if (opacity && opacity !== "1") {
+              styles.push(`opacity:${opacity}`);
+            }
+            
+            if (styles.length > 0) {
+              el.setAttribute("style", styles.join(";"));
             }
           }
         });
         
-        // 移除外部引用的样式
-        clonedSvg.querySelectorAll("style").forEach(el => {
-          let css = el.textContent || "";
-          css = css.replace(/@import[^;]+;/g, "");
-          css = css.replace(/url\(['"]?https?:\/\/[^)]+['"]?\)/g, "none");
-          el.textContent = css;
-        });
-        
-        // 序列化 SVG
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
         
         const htmlContent = `<!DOCTYPE html>
@@ -245,7 +266,6 @@ export function ExportButton({
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       display: flex;
       flex-direction: column;
-      justify-content: center;
       align-items: center;
       min-height: 100vh;
       background: #0a0a0f;
@@ -273,10 +293,7 @@ export function ExportButton({
       justify-content: center;
       align-items: center;
     }
-    svg {
-      max-width: 100%;
-      height: auto;
-    }
+    svg { max-width: 100%; height: auto; }
     .code-section {
       margin-top: 2rem;
       padding: 1rem;
@@ -284,10 +301,7 @@ export function ExportButton({
       border-radius: 0.5rem;
       border: 1px solid rgba(255,255,255,0.1);
     }
-    .code-section h3 {
-      color: #a78bfa;
-      margin-bottom: 0.5rem;
-    }
+    .code-section h3 { color: #a78bfa; margin-bottom: 0.5rem; }
     pre {
       color: #94a3b8;
       font-size: 0.75rem;
@@ -308,9 +322,7 @@ export function ExportButton({
 <body>
   <div class="container">
     <h1 class="diagram-title">${filename}</h1>
-    <div class="svg-container">
-      ${svgString}
-    </div>
+    <div class="svg-container">${svgString}</div>
     <div class="code-section">
       <h3>📝 Mermaid 源代码</h3>
       <pre>${mermaidCode.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
@@ -325,7 +337,7 @@ export function ExportButton({
         const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         downloadFile(url, `${filename}.html`);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else {
         throw new Error("SVG element not found");
       }
@@ -371,15 +383,18 @@ ${mermaidCode}
           {exporting ? "导出中..." : "导出"}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent align="end" className="w-48">
+        <div className="px-2 py-1.5 text-xs text-slate-500 border-b mb-1">
+          💡 推荐使用 PNG/JPG 格式
+        </div>
         <DropdownMenuItem onClick={exportAsPNG} className="gap-2" disabled={exporting === "png"}>
           <FileImage className="h-4 w-4 text-blue-500" />
-          PNG 图片（高清）
+          PNG 图片（高清）✓
           {exporting === "png" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsJPG} className="gap-2" disabled={exporting === "jpg"}>
           <FileImage className="h-4 w-4 text-green-500" />
-          JPG 图片（高清）
+          JPG 图片（高清）✓
           {exporting === "jpg" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsSVG} className="gap-2" disabled={exporting === "svg"}>
