@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MermaidViewer } from "@/components/mermaid-viewer";
+import { MermaidRenderer } from "@/components/mermaid-renderer";
 import { RecommendationPanel } from "@/components/recommendation-panel";
 import { ExportButton } from "@/components/export-button";
 import {
@@ -374,7 +374,7 @@ export default function Home() {
                       className="flex-1 bg-[#0e0e14]"
                     >
                       {mermaidCode ? (
-                        <MermaidViewer code={mermaidCode} className="h-full w-full" />
+                        <MermaidRenderer code={mermaidCode} animated className="h-full w-full" />
                       ) : isGenerating ? (
                         <div className="h-full flex items-center justify-center">
                           <div className="text-center">

@@ -1206,7 +1206,7 @@ export function MermaidRenderer({
 
   // 渲染图表
   return (
-    <div className="relative w-full h-full flex flex-col">
+    <div className={`relative w-full h-full flex flex-col ${className}`}>
       {/* 缩放控制按钮 */}
       <div className="absolute top-3 right-3 z-10 flex items-center gap-1 bg-black/60 backdrop-blur-sm rounded-lg p-1 border border-white/10">
         <button
@@ -1241,9 +1241,9 @@ export function MermaidRenderer({
         </button>
       </div>
       
-      {/* 图表容器 */}
+      {/* 图表容器 - 使用 overflow-auto 允许滚动 */}
       <div 
-        className="flex-1 overflow-hidden"
+        className="flex-1 overflow-auto"
         onWheel={handleWheel}
         style={{ touchAction: 'none' }}
       >
@@ -1252,7 +1252,7 @@ export function MermaidRenderer({
           className={`mermaid-container w-full h-full flex items-center justify-center ${isDragging ? 'cursor-grabbing' : scale > 1 ? 'cursor-grab' : ''}`}
           style={{
             transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-            transformOrigin: 'center center',
+            transformOrigin: 'top center',
           }}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -1266,20 +1266,14 @@ export function MermaidRenderer({
         .mermaid-container {
           --anim-duration: 0.5s;
           --anim-easing: cubic-bezier(0.22, 1, 0.36, 1);
-          width: 100%;
-          height: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          min-width: 100%;
+          min-height: 100%;
+          padding: 20px;
         }
         
         /* SVG 整体动画 */
         .mermaid-container svg {
           animation: fadeInScale var(--anim-duration) ease-out forwards;
-          max-width: 100%;
-          max-height: 100%;
-          width: auto;
-          height: auto;
           display: block;
         }
         
