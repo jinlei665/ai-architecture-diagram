@@ -30,26 +30,40 @@ const DIAGRAM_KEYWORDS = [
 // 检查代码是否看起来完整
 function isCodeComplete(code: string): boolean {
   const trimmed = code.trim();
-  if (!trimmed) return false;
+  console.log("=== isCodeComplete check ===");
+  console.log("Code length:", trimmed.length);
+  
+  if (!trimmed) {
+    console.log("Empty code, returning false");
+    return false;
+  }
   
   const lines = trimmed.split("\n");
-  if (lines.length < 1) return false;
+  if (lines.length < 1) {
+    console.log("No lines, returning false");
+    return false;
+  }
   
   // 检查是否包含图表类型声明
   const hasDiagramType = DIAGRAM_KEYWORDS.some((keyword) =>
     trimmed.toLowerCase().includes(keyword.toLowerCase())
   );
   
-  if (!hasDiagramType) return false;
+  if (!hasDiagramType) {
+    console.log("No diagram type found, returning false");
+    return false;
+  }
   
-  // ===== 新增：检查代码是否太短（可能还在生成中）=====
-  // 对于 flowchart/graph 等复杂图表，通常至少需要 200 个字符才能有基本内容
-  // 但对于 ER 图、pie 图等简单图表，可能只需要 50-100 个字符
+  // 检测是否是简单图表类型
   const simpleDiagramTypes = ['erDiagram', 'pie', 'mindmap', 'gitGraph'];
   const isSimpleDiagram = simpleDiagramTypes.some(type => 
     trimmed.toLowerCase().includes(type.toLowerCase())
   );
+  console.log("Is simple diagram:", isSimpleDiagram);
   
+  // ===== 新增：检查代码是否太短（可能还在生成中）=====
+  // 对于 flowchart/graph 等复杂图表，通常至少需要 200 个字符才能有基本内容
+  // 但对于 ER 图、pie 图等简单图表，可能只需要 50-100 个字符
   const minRequiredLength = isSimpleDiagram ? 50 : 200;
   if (trimmed.length < minRequiredLength) {
     console.log(`Code too short (${trimmed.length} < ${minRequiredLength}), likely incomplete`);
@@ -122,11 +136,12 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
-  // 检查是否有未闭合的大括号 {} - 用于菱形节点 {...}
+  // 检查是否有未闭合的大括号 {} - 用于菱形节点 {...} 或 ER 图实体定义
+  // 注意：ER 图使用 {} 定义实体属性，所以需要检查是否成对
   const openBraces = (trimmed.match(/\{/g) || []).length;
   const closeBraces = (trimmed.match(/\}/g) || []).length;
   if (openBraces !== closeBraces) {
-    console.log("Unbalanced braces:", openBraces, closeBraces);
+    console.log(`Unbalanced braces: {=${openBraces}, }=${closeBraces}, likely incomplete`);
     return false;
   }
   
@@ -143,6 +158,7 @@ function isCodeComplete(code: string): boolean {
     return false;
   }
   
+  console.log("=== isCodeComplete: ALL CHECKS PASSED ===");
   return true;
 }
 
