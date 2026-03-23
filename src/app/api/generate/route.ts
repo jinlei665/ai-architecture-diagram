@@ -549,7 +549,12 @@ ${SYNTAX_RULES}
 3. 关键词简洁
 4. 结构平衡
 
+【样式配置 - 必须在开头添加】
+在 mindmap 关键字前添加以下样式配置，使用深色背景+白色文字的AWS风格：
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#2563eb', 'primaryTextColor': '#fff', 'primaryBorderColor': '#1d4ed8', 'lineColor': '#94a3b8', 'secondaryColor': '#059669', 'tertiaryColor': '#7c3aed'}}}%%
+
 【完整示例 - 软件架构设计】
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#2563eb', 'primaryTextColor': '#fff', 'primaryBorderColor': '#1d4ed8', 'lineColor': '#94a3b8', 'secondaryColor': '#059669', 'tertiaryColor': '#7c3aed'}}}%%
 mindmap
   root((软件架构))
     前端技术

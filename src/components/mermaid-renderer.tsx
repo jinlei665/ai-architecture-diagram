@@ -1433,6 +1433,131 @@ export function MermaidRenderer({
         console.log("Flowchart/graph node text color fixes applied");
       }
       
+      // === 思维导图样式修复 ===
+      // 增强连线颜色，使用深色背景 + 浅色文字
+      if (cleanCode.toLowerCase().includes('mindmap')) {
+        console.log("Applying mindmap style fixes...");
+        
+        const mindmapStyles = `<style>
+          /* 思维导图节点样式 - 深色背景 + 浅色文字 */
+          .mindmap-node > rect, .mindmap-node > circle, .mindmap-node > ellipse {
+            fill: #2563eb !important;
+            stroke: #1d4ed8 !important;
+            stroke-width: 2px !important;
+          }
+          .mindmap-node > text, .mindmap-node text {
+            fill: #ffffff !important;
+            font-weight: 500 !important;
+          }
+          
+          /* 不同层级的节点使用不同颜色 */
+          .mindmap-node.section-node > rect,
+          .mindmap-node.section-node > circle {
+            fill: #059669 !important;
+            stroke: #047857 !important;
+          }
+          .mindmap-node.leaf-node > rect,
+          .mindmap-node.leaf-node > circle {
+            fill: #7c3aed !important;
+            stroke: #6d28d9 !important;
+          }
+          
+          /* 连线样式 - 更明显的颜色 */
+          .mindmap-link {
+            stroke: #94a3b8 !important;
+            stroke-width: 2px !important;
+            stroke-opacity: 1 !important;
+          }
+          
+          /* 分支连线 - 使用渐变色 */
+          path.mindmap-link {
+            stroke: #64748b !important;
+            stroke-width: 2.5px !important;
+          }
+          
+          /* 根节点样式 */
+          .mindmap-node.root > rect,
+          .mindmap-node.root > circle,
+          .mindmap-node.root > ellipse {
+            fill: #ea580c !important;
+            stroke: #c2410c !important;
+            stroke-width: 3px !important;
+          }
+          .mindmap-node.root > text {
+            fill: #ffffff !important;
+            font-weight: 600 !important;
+            font-size: 16px !important;
+          }
+          
+          /* 所有 text 元素确保浅色 */
+          text {
+            fill: #ffffff !important;
+          }
+          
+          /* 节点内的 div 和 span */
+          .mindmap-node div,
+          .mindmap-node span {
+            color: #ffffff !important;
+          }
+        </style>`;
+        
+        // 在 SVG 开头注入样式
+        processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + mindmapStyles);
+        
+        // 直接修复 SVG 元素的颜色
+        // 修复节点背景色
+        processedSvg = processedSvg.replace(
+          /<g class="mindmap-node[^"]*"[^>]*>/gi,
+          (match: string) => {
+            return match;
+          }
+        );
+        
+        // 修复连线颜色 - 确保连线可见
+        processedSvg = processedSvg.replace(
+          /<path([^>]*)class="mindmap-link"([^>]*)>/gi,
+          (_match: string, before: string, after: string) => {
+            // 设置连线的 stroke 颜色
+            let fixed = before + after;
+            if (fixed.includes('stroke=')) {
+              fixed = fixed.replace(/stroke="[^"]*"/gi, 'stroke="#94a3b8"');
+            } else {
+              fixed = ` stroke="#94a3b8"${fixed}`;
+            }
+            // 确保连线粗细
+            if (fixed.includes('stroke-width=')) {
+              fixed = fixed.replace(/stroke-width="[^"]*"/gi, 'stroke-width="2.5"');
+            } else {
+              fixed = `${fixed} stroke-width="2.5"`;
+            }
+            return `<path${fixed}>`;
+          }
+        );
+        
+        // 修复节点文字颜色
+        processedSvg = processedSvg.replace(
+          /<text([^>]*)fill="[^"]*"([^>]*)>/gi,
+          (_match: string, before: string, after: string) => {
+            return `<text${before}fill="#ffffff"${after}>`;
+          }
+        );
+        
+        // 修复节点背景
+        processedSvg = processedSvg.replace(
+          /<rect([^>]*)fill="[^"]*"([^>]*)>/gi,
+          (match: string, before: string, after: string) => {
+            // 检查是否是根节点（通常更大）
+            const widthMatch = match.match(/width="(\d+)"/);
+            const isRoot = widthMatch && parseInt(widthMatch[1]) > 100;
+            
+            const fillColor = isRoot ? '#ea580c' : '#2563eb';
+            return `<rect${before}fill="${fillColor}"${after}>`;
+          }
+        );
+        
+        console.log("Mindmap style fixes applied");
+      }
+      
       // === ER 图专用样式修复 ===
       // Mermaid ER 图使用内联 fill 属性，CSS 无法覆盖
       // 必须直接替换属性值
