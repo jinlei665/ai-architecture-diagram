@@ -97,13 +97,14 @@ ${SYNTAX_RULES}
    - 采用"逐层传递"的方式，上层只连接下一层
    - 避免跨多层直接连接
 
-4. 样式区分 - 使用 classDef 定义专业配色（必须包含 color 属性设置文字颜色）：
-   classDef client fill:#e3f2fd,stroke:#1565c0,strokeWidth:2,color:#1565c0
-   classDef gateway fill:#fff3e0,stroke:#ef6c00,strokeWidth:2,color:#ef6c00
-   classDef service fill:#e8f5e9,stroke:#2e7d32,strokeWidth:2,color:#2e7d32
-   classDef database fill:#f3e5f5,stroke:#7b1fa2,strokeWidth:2,color:#7b1fa2
-   classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2,color:#f57c00
-   classDef external fill:#eceff1,stroke:#546e7a,strokeWidth:2,color:#455a64
+4. 样式区分 - 使用 classDef 定义专业配色（深色背景+白色文字，类似AWS风格）：
+   classDef client fill:#2563eb,stroke:#1d4ed8,strokeWidth:2,color:#fff
+   classDef gateway fill:#ea580c,stroke:#c2410c,strokeWidth:2,color:#fff
+   classDef service fill:#059669,stroke:#047857,strokeWidth:2,color:#fff
+   classDef database fill:#7c3aed,stroke:#6d28d9,strokeWidth:2,color:#fff
+   classDef cache fill:#d97706,stroke:#b45309,strokeWidth:2,color:#fff
+   classDef external fill:#475569,stroke:#334155,strokeWidth:2,color:#fff
+   classDef queue fill:#db2777,stroke:#be185d,strokeWidth:2,color:#fff
 
 5. 连接简洁 - 只在必要时标注连接含义，避免过度标注
 
@@ -116,13 +117,13 @@ ${SYNTAX_RULES}
 
 【完整示例 - 电商微服务架构】
 flowchart TB
-  classDef client fill:#e3f2fd,stroke:#1565c0,strokeWidth:2,color:#1565c0
-  classDef gateway fill:#fff3e0,stroke:#ef6c00,strokeWidth:2,color:#ef6c00
-  classDef service fill:#e8f5e9,stroke:#2e7d32,strokeWidth:2,color:#2e7d32
-  classDef database fill:#f3e5f5,stroke:#7b1fa2,strokeWidth:2,color:#7b1fa2
-  classDef cache fill:#fff8e1,stroke:#ffa000,strokeWidth:2,color:#f57c00
-  classDef queue fill:#fce4ec,stroke:#c2185b,strokeWidth:2,color:#c2185b
-  classDef external fill:#eceff1,stroke:#546e7a,strokeWidth:2,color:#455a64
+  classDef client fill:#2563eb,stroke:#1d4ed8,strokeWidth:2,color:#fff
+  classDef gateway fill:#ea580c,stroke:#c2410c,strokeWidth:2,color:#fff
+  classDef service fill:#059669,stroke:#047857,strokeWidth:2,color:#fff
+  classDef database fill:#7c3aed,stroke:#6d28d9,strokeWidth:2,color:#fff
+  classDef cache fill:#d97706,stroke:#b45309,strokeWidth:2,color:#fff
+  classDef queue fill:#db2777,stroke:#be185d,strokeWidth:2,color:#fff
+  classDef external fill:#475569,stroke:#334155,strokeWidth:2,color:#fff
 
   subgraph Client[客户端层]
     Web[Web应用]

@@ -797,6 +797,11 @@ function sanitizeMermaidCode(code: string): string {
     }).filter(l => l.trim()).join("\n");
   }
   
+  // 修复节点定义后缺少空格的问题（如 `NodeID[Text]class` -> `NodeID[Text] class`）
+  // 这会导致 "Expecting 'SPACE', got 'NEWLINE'" 错误
+  cleanCode = cleanCode.replace(/\]class\s/gi, '] class ');
+  cleanCode = cleanCode.replace(/\]class$/gim, '] class');
+  
   // 修复不完整的 class 语句（如 `class A,B,` 后面换行）
   cleanCode = cleanCode.split("\n").map(line => {
     const trimmed = line.trim();
