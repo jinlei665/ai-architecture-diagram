@@ -591,7 +591,7 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
             }}
           >
             <div 
-              className="mermaid-diagram"
+              className={isStreaming ? "mermaid-diagram streaming" : "mermaid-diagram"}
               dangerouslySetInnerHTML={{ __html: svgContent }}
             />
           </div>
@@ -673,25 +673,39 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
           height: auto;
         }
         
-        /* 节点出现动画 */
-        .mermaid-diagram .node {
-          animation: nodeAppear 0.5s ease-out backwards;
+        /* ===== 实时渲染时禁用所有动画 ===== */
+        .mermaid-diagram.streaming * {
+          animation: none !important;
+          transition: none !important;
         }
         
-        .mermaid-diagram .node:nth-child(1) { animation-delay: 0.05s; }
-        .mermaid-diagram .node:nth-child(2) { animation-delay: 0.1s; }
-        .mermaid-diagram .node:nth-child(3) { animation-delay: 0.15s; }
-        .mermaid-diagram .node:nth-child(4) { animation-delay: 0.2s; }
-        .mermaid-diagram .node:nth-child(5) { animation-delay: 0.25s; }
+        .mermaid-diagram.streaming .edgePath path {
+          stroke-dasharray: none !important;
+          stroke-dashoffset: 0 !important;
+        }
+        
+        /* ===== 完成后的动画效果 ===== */
+        
+        /* 节点出现动画 - 仅在非流式时 */
+        .mermaid-diagram:not(.streaming) .node {
+          animation: nodeAppear 0.4s ease-out backwards;
+        }
+        
+        .mermaid-diagram:not(.streaming) .node:nth-child(1) { animation-delay: 0.02s; }
+        .mermaid-diagram:not(.streaming) .node:nth-child(2) { animation-delay: 0.04s; }
+        .mermaid-diagram:not(.streaming) .node:nth-child(3) { animation-delay: 0.06s; }
+        .mermaid-diagram:not(.streaming) .node:nth-child(4) { animation-delay: 0.08s; }
+        .mermaid-diagram:not(.streaming) .node:nth-child(5) { animation-delay: 0.1s; }
+        .mermaid-diagram:not(.streaming) .node:nth-child(n+6) { animation-delay: 0.12s; }
         
         @keyframes nodeAppear {
           from { 
             opacity: 0; 
-            transform: translateY(10px) scale(0.9);
+            transform: translateY(8px);
           }
           to { 
             opacity: 1; 
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
           }
         }
         
@@ -702,90 +716,101 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
         .mermaid-diagram .node polygon,
         .mermaid-diagram .node path {
           filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+        }
+        
+        /* 节点悬停效果 - 仅在非流式时 */
+        .mermaid-diagram:not(.streaming) .node rect,
+        .mermaid-diagram:not(.streaming) .node circle,
+        .mermaid-diagram:not(.streaming) .node ellipse,
+        .mermaid-diagram:not(.streaming) .node polygon,
+        .mermaid-diagram:not(.streaming) .node path {
           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
         
-        /* 节点悬停效果 */
-        .mermaid-diagram .node:hover rect,
-        .mermaid-diagram .node:hover circle,
-        .mermaid-diagram .node:hover ellipse,
-        .mermaid-diagram .node:hover polygon,
-        .mermaid-diagram .node:hover path {
+        .mermaid-diagram:not(.streaming) .node:hover rect,
+        .mermaid-diagram:not(.streaming) .node:hover circle,
+        .mermaid-diagram:not(.streaming) .node:hover ellipse,
+        .mermaid-diagram:not(.streaming) .node:hover polygon,
+        .mermaid-diagram:not(.streaming) .node:hover path {
           filter: drop-shadow(0 8px 20px rgba(139, 92, 246, 0.5)) brightness(1.15);
-          transform: scale(1.03) translateY(-2px);
+          transform: scale(1.02);
         }
         
-        /* 连接线动画 */
-        .mermaid-diagram .edgePath path {
+        /* 连接线 - 实时渲染时无动画 */
+        .mermaid-diagram.streaming .edgePath path {
+          stroke-dasharray: none !important;
+        }
+        
+        /* 连接线动画 - 仅在非流式时 */
+        .mermaid-diagram:not(.streaming) .edgePath path {
           stroke-dasharray: 1000;
           stroke-dashoffset: 1000;
-          animation: drawLine 1s ease-out forwards;
-          transition: stroke 0.2s ease, stroke-width 0.2s ease;
+          animation: drawLine 0.8s ease-out forwards;
         }
         
         @keyframes drawLine {
           to { stroke-dashoffset: 0; }
         }
         
-        .mermaid-diagram .edgePath:hover path {
+        .mermaid-diagram:not(.streaming) .edgePath path {
+          transition: stroke 0.2s ease, stroke-width 0.2s ease;
+        }
+        
+        .mermaid-diagram:not(.streaming) .edgePath:hover path {
           stroke: #a78bfa !important;
           stroke-width: 3px !important;
           filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.6));
         }
         
-        /* 箭头悬停 */
-        .mermaid-diagram .edgePath:hover marker path {
-          fill: #a78bfa;
-        }
-        
         /* 标签样式 */
         .mermaid-diagram .label {
           font-family: 'Inter', system-ui, sans-serif !important;
-          transition: all 0.2s ease;
         }
         
-        .mermaid-diagram .node:hover .label {
+        .mermaid-diagram:not(.streaming) .label {
+          transition: text-shadow 0.2s ease;
+        }
+        
+        .mermaid-diagram:not(.streaming) .node:hover .label {
           text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
         }
         
         /* 思维导图 */
-        .mermaid-diagram .mindmap-node {
+        .mermaid-diagram:not(.streaming) .mindmap-node {
           transition: transform 0.25s ease, filter 0.25s ease;
         }
         
-        .mermaid-diagram .mindmap-node:hover {
-          transform: scale(1.08);
-          filter: brightness(1.25) drop-shadow(0 0 15px rgba(139, 92, 246, 0.4));
+        .mermaid-diagram:not(.streaming) .mindmap-node:hover {
+          transform: scale(1.05);
+          filter: brightness(1.2) drop-shadow(0 0 12px rgba(139, 92, 246, 0.4));
         }
         
         /* 时序图参与者 */
-        .mermaid-diagram .actor {
+        .mermaid-diagram:not(.streaming) .actor {
           transition: filter 0.2s ease, transform 0.2s ease;
         }
         
-        .mermaid-diagram .actor:hover {
-          filter: brightness(1.2) drop-shadow(0 0 12px rgba(139, 92, 246, 0.4));
+        .mermaid-diagram:not(.streaming) .actor:hover {
+          filter: brightness(1.2) drop-shadow(0 0 10px rgba(139, 92, 246, 0.4));
           transform: scale(1.02);
         }
         
         /* 状态图 */
-        .mermaid-diagram .statediagram-state {
-          transition: filter 0.2s ease, transform 0.2s ease;
+        .mermaid-diagram:not(.streaming) .statediagram-state {
+          transition: filter 0.2s ease;
         }
         
-        .mermaid-diagram .statediagram-state:hover {
+        .mermaid-diagram:not(.streaming) .statediagram-state:hover {
           filter: brightness(1.2);
-          transform: scale(1.03);
         }
         
         /* ER图实体 */
-        .mermaid-diagram .entity {
-          transition: filter 0.2s ease, transform 0.2s ease;
+        .mermaid-diagram:not(.streaming) .entity {
+          transition: filter 0.2s ease;
         }
         
-        .mermaid-diagram .entity:hover {
-          filter: brightness(1.15) drop-shadow(0 0 10px rgba(139, 92, 246, 0.3));
-          transform: scale(1.02);
+        .mermaid-diagram:not(.streaming) .entity:hover {
+          filter: brightness(1.15) drop-shadow(0 0 8px rgba(139, 92, 246, 0.3));
         }
       `}</style>
     </div>
