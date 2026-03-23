@@ -8,6 +8,12 @@
   输入文字描述，AI 自动生成 Mermaid 图表代码并提供实现建议
 </p>
 
+<p align="center">
+  <a href="https://jinlei665.coze.site/" target="_blank">
+    <img src="https://img.shields.io/badge/在线体验-点击访问-blue?style=for-the-badge&logo=vercel" alt="在线体验" />
+  </a>
+</p>
+
 ---
 
 ## ✨ 功能特性
