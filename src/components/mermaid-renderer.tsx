@@ -383,9 +383,10 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
   const containerRef = useRef<HTMLDivElement>(null);
   const svgContainerRef = useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>("");
+  const [isRendering, setIsRendering] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
   const renderCountRef = useRef(0);
-  const lastValidCodeRef = useRef<string>("");
+  const lastCodeRef = useRef<string>("");
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasStreamingRef = useRef(false);
   
@@ -418,67 +419,71 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
   const renderDiagram = useCallback(async (codeToRender: string) => {
     if (!codeToRender) return;
     
-    const processedCode = (() => {
-      let code = sanitizeMermaidCode(codeToRender);
-      if (isStreaming) code = fixIncompleteCode(code);
-      return code;
-    })();
+    // 流式输出时，允许重新渲染相同的代码（因为可能是增量更新）
+    if (!isStreaming && codeToRender === lastCodeRef.current) return;
+    lastCodeRef.current = codeToRender;
     
-    if (!canAttemptRender(processedCode)) return;
-    
-    const id = `mermaid-${++renderCountRef.current}`;
-    let svg = "";
+    setIsRendering(true);
     
     try {
-      const result = await mermaid.render(id, processedCode);
-      svg = result.svg;
-    } catch {
-      document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
-      return;
-    }
-    
-    // 清理临时元素
-    document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
-    
-    // 检查SVG有效性
-    if (!svg || svg.includes('Syntax error') || svg.includes('Parse error') || svg.includes('Error in text')) {
-      return;
-    }
-    
-    // 思维导图连线优化
-    if (processedCode.toLowerCase().includes('mindmap')) {
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = svg;
-      const svgEl = tempDiv.querySelector('svg');
-      if (svgEl) {
-        svgEl.querySelectorAll('path, line').forEach(el => {
-          const stroke = el.getAttribute('stroke');
-          if (stroke && stroke !== 'none') {
-            el.setAttribute('stroke', '#60a5fa');
-            el.setAttribute('stroke-width', '2.5');
-          }
-        });
-        svg = svgEl.outerHTML;
+      let processedCode = sanitizeMermaidCode(codeToRender);
+      if (isStreaming) processedCode = fixIncompleteCode(processedCode);
+      if (!canAttemptRender(processedCode)) { setIsRendering(false); return; }
+      
+      const id = `mermaid-${++renderCountRef.current}`;
+      let svg = "";
+      
+      try {
+        const result = await mermaid.render(id, processedCode);
+        svg = result.svg;
+      } catch {
+        document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
+        setIsRendering(false);
+        lastCodeRef.current = ""; // 允许重试
+        return;
       }
+      
+      document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
+      
+      if (!svg || svg.includes('Syntax error') || svg.includes('Parse error') || svg.includes('Error in text')) {
+        setIsRendering(false);
+        lastCodeRef.current = ""; // 允许重试
+        return;
+      }
+      
+      // 思维导图连线优化
+      if (processedCode.toLowerCase().includes('mindmap')) {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = svg;
+        const svgEl = tempDiv.querySelector('svg');
+        if (svgEl) {
+          svgEl.querySelectorAll('path, line').forEach(el => {
+            const stroke = el.getAttribute('stroke');
+            if (stroke && stroke !== 'none') {
+              el.setAttribute('stroke', '#60a5fa');
+              el.setAttribute('stroke-width', '2.5');
+            }
+          });
+          svg = svgEl.outerHTML;
+        }
+      }
+      
+      setSvgContent(svg);
+    } catch {
+      lastCodeRef.current = ""; // 允许重试
+    } finally {
+      setIsRendering(false);
     }
-    
-    // 更新内容
-    lastValidCodeRef.current = codeToRender;
-    setSvgContent(svg);
   }, [isStreaming]);
 
   useEffect(() => {
     if (!code) { 
-      setSvgContent("");
-      lastValidCodeRef.current = "";
+      setSvgContent(""); 
+      lastCodeRef.current = "";
       return; 
     }
-    
-    // 流式输出时，只有内容真正变化才重新渲染
-    if (code === lastValidCodeRef.current) return;
-    
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 80 : 30);
+    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 100 : 30);
     return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
   }, [code, isStreaming, renderDiagram]);
 
@@ -571,19 +576,17 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       {/* 完成动画 */}
       {showComplete && <CompleteAnimation />}
       
-      {/* SVG 内容容器 - 使用绝对定位避免跳动 */}
+      {/* SVG 内容 */}
       {svgContent && (
         <div 
           ref={svgContainerRef}
-          className={`absolute inset-0 ${isStreaming ? "cursor-default" : isPanning ? "cursor-grabbing" : "cursor-grab"}`}
+          className={`w-full h-full min-h-[400px] ${isStreaming ? "cursor-default" : isPanning ? "cursor-grabbing" : "cursor-grab"}`}
           onMouseDown={handleMouseDown}
         >
-          {/* 变换容器 - 居中+缩放+平移 */}
           <div 
-            className="absolute inset-0 flex items-center justify-center overflow-hidden"
+            className="w-full h-full flex items-center justify-center p-6"
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-              transformOrigin: 'center center',
               transition: isPanning ? 'none' : 'transform 0.15s ease-out',
             }}
           >
@@ -644,6 +647,17 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
             <span className="text-sm">🖱️</span>
             <span>滚轮缩放</span>
           </div>
+        </div>
+      )}
+      
+      {/* 渲染中指示器 */}
+      {isRendering && svgContent && (
+        <div 
+          className="absolute top-4 right-4 flex items-center gap-2 bg-violet-500/20 backdrop-blur-md px-4 py-2.5 rounded-xl border border-violet-500/20 shadow-lg shadow-violet-500/10"
+          style={{ animation: 'pulse 1.5s ease-in-out infinite' }}
+        >
+          <Loader2 className="w-4 h-4 text-violet-300 animate-spin" />
+          <span className="text-sm text-violet-200 font-medium">更新中...</span>
         </div>
       )}
       
