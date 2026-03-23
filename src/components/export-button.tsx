@@ -186,17 +186,8 @@ export function ExportButton({
           }
         });
         
-        // 收集页面中的所有 style 元素内容
-        const styleSheets = document.querySelectorAll('style');
-        let allCss = '';
-        styleSheets.forEach(sheet => {
-          allCss += sheet.textContent || '';
-        });
-        
-        // 将样式内联到 SVG 中
-        const styleElement = document.createElementNS("http://www.w3.org/2000/svg", "style");
-        styleElement.textContent = allCss;
-        clonedSvg.insertBefore(styleElement, clonedSvg.firstChild);
+        // === 不收集页面样式，避免外部资源引用 ===
+        // 直接进行内联样式处理，确保所有样式都是内联的
         
         // 强制内联所有元素的计算样式
         const allElements = clonedSvg.querySelectorAll("*");
@@ -292,6 +283,36 @@ export function ExportButton({
           a.removeAttribute('xlink:href');
         });
         
+        // === 关键：清理所有 xlink:href 属性 ===
+        clonedSvg.querySelectorAll('[xlink\\:href]').forEach(el => {
+          el.removeAttribute('xlink:href');
+        });
+        
+        // 清理所有 href 属性（非 a 元素）
+        clonedSvg.querySelectorAll('[href]:not(a)').forEach(el => {
+          el.removeAttribute('href');
+        });
+        
+        // === 清理样式表中的外部引用 ===
+        // 移除所有 @import 和 url() 引用外部资源
+        const styleElements = clonedSvg.querySelectorAll('style');
+        styleElements.forEach(styleEl => {
+          let css = styleEl.textContent || '';
+          // 移除 @import 语句
+          css = css.replace(/@import\s+[^;]+;/gi, '');
+          // 移除 url() 引用（保留数据 URL）
+          css = css.replace(/url\(['"]?(?!data:)[^'")\s]+['"]?\)/gi, 'none');
+          styleEl.textContent = css;
+        });
+        
+        // === 移除所有 data: URL 以外的外部引用 ===
+        clonedSvg.querySelectorAll('[style*="url("]').forEach(el => {
+          let style = el.getAttribute('style') || '';
+          // 移除 url() 引用（保留数据 URL）
+          style = style.replace(/url\(['"]?(?!data:)[^'")\s]+['"]?\)/gi, 'none');
+          el.setAttribute('style', style);
+        });
+        
         // 添加背景矩形
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         background.setAttribute("width", String(width));
@@ -302,7 +323,12 @@ export function ExportButton({
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
         // 序列化 SVG
-        const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        let svgString = new XMLSerializer().serializeToString(clonedSvg);
+        
+        // === 最后清理：正则表达式移除所有可能的外部引用 ===
+        // 移除所有 xlink:href（包括命名空间前缀）
+        svgString = svgString.replace(/\s*xlink:href="[^"]*"/gi, '');
+        svgString = svgString.replace(/\s*xmlns:xlink="[^"]*"/gi, '');
         
         // 检查是否还有 foreignObject（用于调试）
         const foCount = (svgString.match(/<foreignObject/gi) || []).length;
