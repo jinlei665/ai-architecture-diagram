@@ -975,7 +975,13 @@ export function MermaidRenderer({
         useMaxWidth: false,
         htmlLabels: true,
         curve: "basis",
-        padding: 15,
+        padding: 20,
+        nodeSpacing: 50,
+        rankSpacing: 50,
+        subGraphTitleMargin: {
+          top: 10,
+          bottom: 10,
+        },
       },
       sequence: {
         useMaxWidth: false,
@@ -1009,10 +1015,16 @@ export function MermaidRenderer({
     // 使用 setTimeout 确保 DOM 已更新
     setTimeout(() => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container) {
+        console.log('Container ref is null');
+        return;
+      }
       
-      // 查找所有节点组中的 rect 元素
-      const rects = container.querySelectorAll('g.node rect, g[id^="flowchart"] rect, .nodes rect');
+      console.log('Applying DOM-based text color fix...');
+      
+      // 查找所有 rect 元素（节点背景）
+      const rects = container.querySelectorAll('rect');
+      let fixedCount = 0;
       
       rects.forEach((rect) => {
         const fill = rect.getAttribute('fill');
@@ -1020,29 +1032,41 @@ export function MermaidRenderer({
         
         // 检查是否是浅色背景
         const isLightBg = isLightColorHex(fill);
-        if (isLightBg) {
-          // 找到包含这个 rect 的父节点组
-          const parentG = rect.closest('g.node, g[id^="flowchart"], g');
-          if (parentG) {
-            // 修改 text 元素的 fill 属性
+        
+        // 找到包含这个 rect 的最近的 g 元素（节点组）
+        let parentG = rect.parentElement;
+        while (parentG && parentG.tagName !== 'g' && parentG !== container) {
+          parentG = parentG.parentElement;
+        }
+        
+        if (parentG && parentG.tagName === 'g') {
+          if (isLightBg) {
+            // 浅色背景：使用深色文字
             parentG.querySelectorAll('text').forEach((text) => {
               text.setAttribute('fill', '#1e293b');
             });
-            // 修改 foreignObject 内 HTML 元素的 style
             parentG.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
               const currentStyle = el.getAttribute('style') || '';
-              if (currentStyle.includes('color:')) {
-                el.setAttribute('style', currentStyle.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;'));
-              } else {
-                el.setAttribute('style', currentStyle + ' color: #1e293b;');
-              }
+              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
+              el.setAttribute('style', newStyle);
+            });
+            fixedCount++;
+          } else {
+            // 深色背景：使用浅色文字
+            parentG.querySelectorAll('text').forEach((text) => {
+              text.setAttribute('fill', '#e2e8f0');
+            });
+            parentG.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+              const currentStyle = el.getAttribute('style') || '';
+              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
+              el.setAttribute('style', newStyle);
             });
           }
         }
       });
       
-      console.log('DOM-based text color fix applied');
-    }, 100);
+      console.log(`Fixed ${fixedCount} light-background nodes`);
+    }, 200);  // 增加延迟确保 DOM 完全渲染
   }, [svgContent]);
 
   // 辅助函数：判断十六进制颜色是否是浅色
@@ -1251,6 +1275,25 @@ export function MermaidRenderer({
         // 最简单有效的方法：直接在 SVG 中注入 CSS 样式
         // 使用 CSS 选择器定位浅色背景节点内的文字
         const flowchartStyles = `<style>
+          /* 节点基础样式 - 确保内容不溢出 */
+          .node rect {
+            min-width: 80px !important;
+            min-height: 40px !important;
+          }
+          .node .label {
+            width: auto !important;
+            height: auto !important;
+          }
+          .node foreignObject {
+            overflow: visible !important;
+          }
+          .node foreignObject > div {
+            width: max-content !important;
+            min-width: 60px !important;
+            padding: 8px 12px !important;
+            box-sizing: border-box !important;
+          }
+          
           /* 浅色背景节点强制深色文字 - 使用 :is() 选择器 */
           .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) text {
             fill: #1e293b !important;
