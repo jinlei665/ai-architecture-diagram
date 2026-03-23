@@ -119,7 +119,7 @@ export function ExportButton({
       const svgElement = containerRef.current.querySelector("svg");
       
       if (svgElement) {
-        // 完整克隆SVG，不修改任何结构
+        // 深度克隆 SVG
         const clonedSvg = svgElement.cloneNode(true) as SVGElement;
         
         // 获取实际尺寸
@@ -127,91 +127,122 @@ export function ExportButton({
         const width = Math.ceil(bbox.width);
         const height = Math.ceil(bbox.height);
         
-        // 设置尺寸
+        // 设置 SVG 属性
         clonedSvg.setAttribute("width", String(width));
         clonedSvg.setAttribute("height", String(height));
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         
-        // 内联所有CSS样式到SVG中
-        // 这样可以确保SVG在本地打开时样式仍然生效
+        // 收集页面中的所有 style 元素内容
+        const styleSheets = document.querySelectorAll('style');
+        let allCss = '';
+        styleSheets.forEach(sheet => {
+          allCss += sheet.textContent || '';
+        });
+        
+        // 将样式内联到 SVG 中
+        const styleElement = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        styleElement.textContent = allCss;
+        clonedSvg.insertBefore(styleElement, clonedSvg.firstChild);
+        
+        // 强制内联所有元素的计算样式
         const allElements = clonedSvg.querySelectorAll("*");
         allElements.forEach(el => {
-          if (el instanceof SVGElement) {
+          if (el instanceof SVGElement || el instanceof Element) {
             const computedStyle = window.getComputedStyle(el);
             
-            // 收集所有非默认样式
-            const styles: string[] = [];
+            // 收集关键样式属性
+            const importantStyles: string[] = [];
             
-            // 颜色和填充
+            // 颜色相关 - 最重要
             const fill = computedStyle.getPropertyValue("fill");
-            if (fill && fill !== "none" && fill !== "rgb(0, 0, 0)") {
-              styles.push(`fill:${fill}`);
+            if (fill && fill !== "none" && fill !== "") {
+              importantStyles.push(`fill:${fill}`);
             }
             
             const stroke = computedStyle.getPropertyValue("stroke");
-            if (stroke && stroke !== "none") {
-              styles.push(`stroke:${stroke}`);
+            if (stroke && stroke !== "none" && stroke !== "") {
+              importantStyles.push(`stroke:${stroke}`);
             }
             
             const strokeWidth = computedStyle.getPropertyValue("stroke-width");
-            if (strokeWidth && strokeWidth !== "0px") {
-              styles.push(`stroke-width:${strokeWidth}`);
+            if (strokeWidth && strokeWidth !== "0px" && strokeWidth !== "") {
+              importantStyles.push(`stroke-width:${strokeWidth}`);
             }
             
-            // 字体
+            const strokeOpacity = computedStyle.getPropertyValue("stroke-opacity");
+            if (strokeOpacity && strokeOpacity !== "1" && strokeOpacity !== "") {
+              importantStyles.push(`stroke-opacity:${strokeOpacity}`);
+            }
+            
+            const fillOpacity = computedStyle.getPropertyValue("fill-opacity");
+            if (fillOpacity && fillOpacity !== "1" && fillOpacity !== "") {
+              importantStyles.push(`fill-opacity:${fillOpacity}`);
+            }
+            
+            const opacity = computedStyle.getPropertyValue("opacity");
+            if (opacity && opacity !== "1" && opacity !== "") {
+              importantStyles.push(`opacity:${opacity}`);
+            }
+            
+            // 字体相关
             const fontFamily = computedStyle.getPropertyValue("font-family");
-            if (fontFamily) {
-              styles.push(`font-family:${fontFamily}`);
+            if (fontFamily && fontFamily !== "") {
+              importantStyles.push(`font-family:${fontFamily}`);
             }
             
             const fontSize = computedStyle.getPropertyValue("font-size");
-            if (fontSize) {
-              styles.push(`font-size:${fontSize}`);
+            if (fontSize && fontSize !== "" && fontSize !== "16px") {
+              importantStyles.push(`font-size:${fontSize}`);
             }
             
             const fontWeight = computedStyle.getPropertyValue("font-weight");
-            if (fontWeight && fontWeight !== "400") {
-              styles.push(`font-weight:${fontWeight}`);
+            if (fontWeight && fontWeight !== "400" && fontWeight !== "") {
+              importantStyles.push(`font-weight:${fontWeight}`);
             }
             
-            // 透明度
-            const opacity = computedStyle.getPropertyValue("opacity");
-            if (opacity && opacity !== "1") {
-              styles.push(`opacity:${opacity}`);
+            const color = computedStyle.getPropertyValue("color");
+            if (color && color !== "" && color !== "rgb(0, 0, 0)") {
+              importantStyles.push(`color:${color}`);
             }
             
             // 设置内联样式
-            if (styles.length > 0) {
-              el.setAttribute("style", styles.join(";"));
+            if (importantStyles.length > 0) {
+              const existingStyle = el.getAttribute("style") || "";
+              el.setAttribute("style", existingStyle + (existingStyle ? ";" : "") + importantStyles.join(";"));
             }
           }
         });
         
-        // 添加背景
+        // 添加背景矩形
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         background.setAttribute("width", String(width));
         background.setAttribute("height", String(height));
         background.setAttribute("fill", "#0a0a0f");
+        background.setAttribute("x", "0");
+        background.setAttribute("y", "0");
         clonedSvg.insertBefore(background, clonedSvg.firstChild);
         
-        // 序列化
+        // 序列化 SVG
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
         
-        // 使用 Blob URL（而不是 data URL）
+        // 创建 Blob 并下载
         const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         
         downloadFile(url, `${filename}.svg`);
         
-        // 延迟释放URL
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        // 延迟释放 URL
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        
+        console.log("SVG export successful, size:", svgString.length);
       } else {
-        throw new Error("SVG element not found");
+        throw new Error("SVG 元素未找到");
       }
     } catch (error) {
-      console.error("Export SVG failed:", error);
-      alert("导出 SVG 失败，请尝试 PNG 格式");
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error("Export SVG failed:", errorMessage, error);
+      alert(`导出 SVG 失败: ${errorMessage}`);
     } finally {
       setExporting(null);
     }
