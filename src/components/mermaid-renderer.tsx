@@ -330,6 +330,17 @@ export function MermaidRenderer({
       // 渲染（静默处理错误）
       const { svg } = await mermaid.render(id, processedCode);
       
+      // 检查是否是错误 SVG（Mermaid 会返回包含错误信息的 SVG）
+      if (svg.includes('Syntax error') || 
+          svg.includes('Parse error') || 
+          svg.includes('Error in text') ||
+          svg.includes('mermaid version') ||
+          svg.includes('class="error"') ||
+          svg.includes('class="error-message"')) {
+        // 这是错误 SVG，不更新显示，保持上一个成功的结果
+        return;
+      }
+      
       // 应用自定义样式
       let styledSvg = svg;
       
