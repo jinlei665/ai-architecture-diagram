@@ -654,41 +654,39 @@ function sanitizeMermaidCode(code: string): string {
   
   // === ER 图专用修复 ===
   if (cleanCode.toLowerCase().includes("erdiagram")) {
-    // 修复无效的约束符号（如 UK1, PK1, FK1 等）
-    // Mermaid 只接受 PK, FK, UK，不接受带数字的变体
+    console.log("Applying ER diagram code fixes...");
+    
+    // 修复1: 移除实体定义块闭合后的数字（如 "}1" -> "}"）
+    cleanCode = cleanCode.replace(/\}\s*\d+\s*(\w+\s*\{)/g, '} $1');
+    
+    // 修复2: 移除实体名称前的数字（如 "1ORDER_ITEM {" -> "ORDER_ITEM {"）
+    cleanCode = cleanCode.replace(/(\})\s*\d+(\w+\s*\{)/g, '$1 $2');
+    
+    // 修复3: 确保 } 和下一个实体之间只有一个空格
+    cleanCode = cleanCode.replace(/\}\s{2,}(\w+\s*\{)/g, '} $1');
+    
+    // 修复4: 移除无效的约束符号（如 UK1, PK1, FK1 等）
     cleanCode = cleanCode.replace(/\b(PK|FK|UK)\d+\b/gi, (match, constraint) => {
-      return constraint.toUpperCase(); // 移除数字，只保留约束符号
+      return constraint.toUpperCase();
     });
     
-    // 修复字段定义中的无效格式
-    // 格式应为: fieldName type [constraint]
-    // 错误格式如: fieldName type constraint1, constraint2
-    cleanCode = cleanCode.replace(
-      /(\w+)\s+(string|int|decimal|datetime|boolean|text)\s+(\w+)(?:,\s*\w+)+/gi,
-      (match, fieldName, fieldType, _rest) => {
-        return `${fieldName} ${fieldType}`;
-      }
-    );
+    // 修复5: 移除行尾的孤立数字
+    cleanCode = cleanCode.replace(/(\})\s*\d+\s*$/gm, '$1');
     
-    // 移除字段定义中多余的数字（可能是 LLM 幻觉）
-    // 例如: "string phone UK1" -> "string phone UK"
-    // 例如: "int age 123" -> "int age"
+    // 修复6: 移除字段定义中多余的数字
     const lines = cleanCode.split('\n');
     const fixedLines = lines.map(line => {
       const trimmed = line.trim();
       
-      // 检查是否在实体定义块内（检查是否是以字段类型开头的行）
+      // 检查是否在实体定义块内（字段定义行）
       if (/^\s*(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed) || 
           /^\s*\w+\s+(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed)) {
-        // 修复字段定义：移除多余的数字
-        // 有效格式: fieldName type 或 fieldName type PK/FK/UK
         let fixed = line;
         
         // 移除约束符号后的数字
         fixed = fixed.replace(/(PK|FK|UK)(\d+)/gi, '$1');
         
         // 移除字段类型后面多余的数字（不是约束符号）
-        // 例如: "int id 123" -> "int id"
         fixed = fixed.replace(/(string|int|decimal|datetime|boolean|text)\s+(\w+)\s+(\d+)(?!\s*(?:PK|FK|UK))/gi, '$1 $2');
         
         return fixed;
@@ -698,7 +696,10 @@ function sanitizeMermaidCode(code: string): string {
     });
     cleanCode = fixedLines.join('\n');
     
-    console.log("ER diagram field definitions cleaned");
+    // 修复7: 移除所有行首的数字（可能是 LLM 的编号）
+    cleanCode = cleanCode.replace(/^(\s*)\d+\s+(\w+\s*\{)/gm, '$1$2');
+    
+    console.log("ER diagram code fixes applied");
   }
   
   // 修复节点文本中的特殊字符（非 ER 图）
@@ -1116,15 +1117,28 @@ export function MermaidRenderer({
         console.log("Applying ER diagram specific styles...");
         
         // 方法1：注入 CSS 样式（最可靠）
-        // 在 SVG 开头添加 style 标签，强制覆盖所有元素样式
+        // 使用极高优先级选择器，确保覆盖所有 Mermaid 默认样式
         const erStyles = `<style>
-          rect { fill: #1e293b !important; stroke: #8b5cf6 !important; }
-          text { fill: #e2e8f0 !important; }
-          .er.entityBox { fill: #1e293b !important; stroke: #8b5cf6 !important; }
-          .er.attributeBoxEven { fill: #334155 !important; }
-          .er.attributeBoxOdd { fill: #1e293b !important; }
-          path { stroke: #8b5cf6 !important; }
-          circle { stroke: #8b5cf6 !important; fill: #1e293b !important; }
+          /* 强制覆盖所有 ER 图元素样式 */
+          svg rect, svg .er rect, svg .er * rect { 
+            fill: #1e293b !important; 
+            stroke: #8b5cf6 !important; 
+          }
+          /* 交替行背景 - 统一用深色 */
+          svg .er.attributeBoxEven, svg .er.attributeBoxOdd,
+          svg rect.attributeBoxEven, svg rect.attributeBoxOdd,
+          svg .er * .attributeBoxEven, svg .er * .attributeBoxOdd {
+            fill: #334155 !important;
+          }
+          /* 所有文字强制浅色 */
+          svg text, svg .er text, svg .er * text, 
+          svg .entityLabel, svg .attributeLabel, svg .relationshipLabel {
+            fill: #e2e8f0 !important;
+            color: #e2e8f0 !important;
+          }
+          /* 连接线和圆点 */
+          svg path, svg .er path { stroke: #8b5cf6 !important; }
+          svg circle, svg .er circle { stroke: #8b5cf6 !important; fill: #1e293b !important; }
         </style>`;
         
         // 在 <svg> 标签后插入样式
