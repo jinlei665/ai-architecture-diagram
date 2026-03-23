@@ -373,15 +373,13 @@ export default function Home() {
                       ref={diagramRef}
                       className="flex-1 min-h-0 bg-[#0e0e14] overflow-hidden"
                     >
-                      {mermaidCode ? (
-                        <MermaidRenderer code={mermaidCode} animated className="h-full w-full" />
-                      ) : isGenerating ? (
-                        <div className="h-full flex items-center justify-center">
-                          <div className="text-center">
-                            <Loader2 className="h-8 w-8 animate-spin text-violet-500 mx-auto mb-3" />
-                            <p className="text-slate-500">正在生成图表...</p>
-                          </div>
-                        </div>
+                      {mermaidCode || isGenerating ? (
+                        <MermaidRenderer 
+                          code={mermaidCode} 
+                          animated 
+                          isStreaming={isGenerating}
+                          className="h-full w-full" 
+                        />
                       ) : null}
                     </div>
                   ) : (

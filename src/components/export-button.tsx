@@ -649,7 +649,7 @@ ${mermaidCode}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsSVG} className="gap-2" disabled={exporting === "svg"}>
           <FileImage className="h-4 w-4 text-purple-500" />
-          SVG 矢量图
+          SVG 矢量图（暂无）
           {exporting === "svg" && <Check className="h-3 w-3 ml-auto text-green-500" />}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportAsHTML} className="gap-2">
