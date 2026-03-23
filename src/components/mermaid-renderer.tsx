@@ -891,9 +891,9 @@ export function MermaidRenderer({
   const isInitializedRef = useRef(false);
 
   // 缩放控制
-  // 最大缩放5 (500%)，适用于类图等复杂图表
-  const handleZoomIn = () => setScale(prev => Math.min(prev + 0.25, 5));
-  const handleZoomOut = () => setScale(prev => Math.max(prev - 0.25, 0.3));
+  // 最大缩放12 (1200%)，适用于类图等复杂大图
+  const handleZoomIn = () => setScale(prev => Math.min(prev + 0.5, 12));
+  const handleZoomOut = () => setScale(prev => Math.max(prev - 0.5, 0.3));
   const handleResetZoom = () => {
     setScale(1);
     setPosition({ x: 0, y: 0 });
@@ -923,8 +923,8 @@ export function MermaidRenderer({
   // 滚轮缩放 - 使用 CSS touch-action 而非 preventDefault 避免被动事件监听器问题
   const handleWheel = (e: React.WheelEvent) => {
     // 不需要 preventDefault，CSS touch-action 已处理
-    const delta = e.deltaY > 0 ? -0.15 : 0.15;
-    setScale(prev => Math.max(0.3, Math.min(5, prev + delta)));
+    const delta = e.deltaY > 0 ? -0.3 : 0.3;
+    setScale(prev => Math.max(0.3, Math.min(12, prev + delta)));
   };
 
   // 初始化 mermaid
