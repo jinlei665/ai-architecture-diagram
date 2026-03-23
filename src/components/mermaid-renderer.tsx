@@ -1022,51 +1022,104 @@ export function MermaidRenderer({
       
       console.log('Applying DOM-based text color fix...');
       
-      // 查找所有 rect 元素（节点背景）
-      const rects = container.querySelectorAll('rect');
+      // 查找所有节点组（多种选择器确保覆盖所有情况）
+      // 1. 带有 flowchart-xxx id 的 g 元素
+      // 2. 带有 node class 的 g 元素
+      // 3. .nodes 容器内直接子 g 元素
+      let nodeGroups = container.querySelectorAll('g[id^="flowchart"], g.node, g[class*="node"]');
+      
+      // 如果没找到，尝试找 .nodes 容器内的节点
+      if (nodeGroups.length === 0) {
+        const nodesContainer = container.querySelector('.nodes, g.nodes');
+        if (nodesContainer) {
+          nodeGroups = nodesContainer.querySelectorAll(':scope > g');
+          console.log(`Found ${nodeGroups.length} nodes in .nodes container`);
+        }
+      }
+      
+      // 如果还是没找到，尝试找所有包含 rect 的 g 元素
+      if (nodeGroups.length === 0) {
+        const allG = container.querySelectorAll('g');
+        const nodesWithRect: Element[] = [];
+        allG.forEach(g => {
+          const rect = g.querySelector(':scope > rect');
+          if (rect && rect.getAttribute('fill')) {
+            nodesWithRect.push(g);
+          }
+        });
+        // 直接遍历数组，不需要转换类型
+        nodesWithRect.forEach((nodeGroup) => {
+          const rect = nodeGroup.querySelector('rect');
+          if (!rect) return;
+          
+          const fill = rect.getAttribute('fill');
+          if (!fill) return;
+          
+          const isLightBg = isLightColorHex(fill);
+          
+          if (isLightBg) {
+            nodeGroup.querySelectorAll('text').forEach((text) => {
+              text.setAttribute('fill', '#1e293b');
+            });
+            nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+              const currentStyle = el.getAttribute('style') || '';
+              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
+              el.setAttribute('style', newStyle);
+            });
+          } else {
+            nodeGroup.querySelectorAll('text').forEach((text) => {
+              text.setAttribute('fill', '#e2e8f0');
+            });
+            nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+              const currentStyle = el.getAttribute('style') || '';
+              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
+              el.setAttribute('style', newStyle);
+            });
+          }
+        });
+        console.log(`Found ${nodesWithRect.length} g elements with direct rect child`);
+        return;
+      }
+      
       let fixedCount = 0;
       
-      rects.forEach((rect) => {
+      nodeGroups.forEach((nodeGroup) => {
+        // 在这个节点组内查找 rect 背景
+        const rect = nodeGroup.querySelector('rect');
+        if (!rect) return;
+        
         const fill = rect.getAttribute('fill');
         if (!fill) return;
         
         // 检查是否是浅色背景
         const isLightBg = isLightColorHex(fill);
         
-        // 找到包含这个 rect 的最近的 g 元素（节点组）
-        let parentG = rect.parentElement;
-        while (parentG && parentG.tagName !== 'g' && parentG !== container) {
-          parentG = parentG.parentElement;
-        }
-        
-        if (parentG && parentG.tagName === 'g') {
-          if (isLightBg) {
-            // 浅色背景：使用深色文字
-            parentG.querySelectorAll('text').forEach((text) => {
-              text.setAttribute('fill', '#1e293b');
-            });
-            parentG.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-              const currentStyle = el.getAttribute('style') || '';
-              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
-              el.setAttribute('style', newStyle);
-            });
-            fixedCount++;
-          } else {
-            // 深色背景：使用浅色文字
-            parentG.querySelectorAll('text').forEach((text) => {
-              text.setAttribute('fill', '#e2e8f0');
-            });
-            parentG.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-              const currentStyle = el.getAttribute('style') || '';
-              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
-              el.setAttribute('style', newStyle);
-            });
-          }
+        if (isLightBg) {
+          // 浅色背景：使用深色文字
+          nodeGroup.querySelectorAll('text').forEach((text) => {
+            text.setAttribute('fill', '#1e293b');
+          });
+          nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+            const currentStyle = el.getAttribute('style') || '';
+            const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
+            el.setAttribute('style', newStyle);
+          });
+          fixedCount++;
+        } else {
+          // 深色背景：使用浅色文字
+          nodeGroup.querySelectorAll('text').forEach((text) => {
+            text.setAttribute('fill', '#e2e8f0');
+          });
+          nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+            const currentStyle = el.getAttribute('style') || '';
+            const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
+            el.setAttribute('style', newStyle);
+          });
         }
       });
       
-      console.log(`Fixed ${fixedCount} light-background nodes`);
-    }, 200);  // 增加延迟确保 DOM 完全渲染
+      console.log(`Fixed ${fixedCount} light-background nodes out of ${nodeGroups.length} total nodes`);
+    }, 300);  // 增加延迟确保 DOM 完全渲染
   }, [svgContent]);
 
   // 辅助函数：判断十六进制颜色是否是浅色
