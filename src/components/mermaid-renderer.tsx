@@ -1002,6 +1002,70 @@ export function MermaidRenderer({
     });
   }, []);
 
+  // 渲染后修复浅色背景节点的文字颜色
+  useEffect(() => {
+    if (!svgContent || !containerRef.current) return;
+    
+    // 使用 setTimeout 确保 DOM 已更新
+    setTimeout(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      
+      // 查找所有节点组中的 rect 元素
+      const rects = container.querySelectorAll('g.node rect, g[id^="flowchart"] rect, .nodes rect');
+      
+      rects.forEach((rect) => {
+        const fill = rect.getAttribute('fill');
+        if (!fill) return;
+        
+        // 检查是否是浅色背景
+        const isLightBg = isLightColorHex(fill);
+        if (isLightBg) {
+          // 找到包含这个 rect 的父节点组
+          const parentG = rect.closest('g.node, g[id^="flowchart"], g');
+          if (parentG) {
+            // 修改 text 元素的 fill 属性
+            parentG.querySelectorAll('text').forEach((text) => {
+              text.setAttribute('fill', '#1e293b');
+            });
+            // 修改 foreignObject 内 HTML 元素的 style
+            parentG.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+              const currentStyle = el.getAttribute('style') || '';
+              if (currentStyle.includes('color:')) {
+                el.setAttribute('style', currentStyle.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;'));
+              } else {
+                el.setAttribute('style', currentStyle + ' color: #1e293b;');
+              }
+            });
+          }
+        }
+      });
+      
+      console.log('DOM-based text color fix applied');
+    }, 100);
+  }, [svgContent]);
+
+  // 辅助函数：判断十六进制颜色是否是浅色
+  const isLightColorHex = (hexColor: string): boolean => {
+    const hex = hexColor.replace('#', '');
+    if (hex.length !== 6 && hex.length !== 3) return false;
+    
+    let r: number, g: number, b: number;
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else {
+      r = parseInt(hex.substr(0, 2), 16);
+      g = parseInt(hex.substr(2, 2), 16);
+      b = parseInt(hex.substr(4, 2), 16);
+    }
+    
+    // 计算亮度
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
+  };
+
   // 渲染图表
   useEffect(() => {
     if (renderTimeoutRef.current) {
@@ -1212,6 +1276,42 @@ export function MermaidRenderer({
           .node.external span, .node.external div, .node.external p { color: #1e293b !important; }
           .node.queue text { fill: #1e293b !important; }
           .node.queue span, .node.queue div, .node.queue p { color: #1e293b !important; }
+          
+          /* 使用 :has() 选择器处理浅色背景节点（现代浏览器支持） */
+          g:has(rect[fill="#e3f2fd"]) text, g:has(rect[fill="#E3F2FD"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#e3f2fd"]) span, g:has(rect[fill="#E3F2FD"]) span,
+          g:has(rect[fill="#e3f2fd"]) div, g:has(rect[fill="#E3F2FD"]) div,
+          g:has(rect[fill="#e3f2fd"]) p, g:has(rect[fill="#E3F2FD"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#fff3e0"]) text, g:has(rect[fill="#FFF3E0"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#fff3e0"]) span, g:has(rect[fill="#FFF3E0"]) span,
+          g:has(rect[fill="#fff3e0"]) div, g:has(rect[fill="#FFF3E0"]) div,
+          g:has(rect[fill="#fff3e0"]) p, g:has(rect[fill="#FFF3E0"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#e8f5e9"]) text, g:has(rect[fill="#E8F5E9"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#e8f5e9"]) span, g:has(rect[fill="#E8F5E9"]) span,
+          g:has(rect[fill="#e8f5e9"]) div, g:has(rect[fill="#E8F5E9"]) div,
+          g:has(rect[fill="#e8f5e9"]) p, g:has(rect[fill="#E8F5E9"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#f3e5f5"]) text, g:has(rect[fill="#F3E5F5"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#f3e5f5"]) span, g:has(rect[fill="#F3E5F5"]) span,
+          g:has(rect[fill="#f3e5f5"]) div, g:has(rect[fill="#F3E5F5"]) div,
+          g:has(rect[fill="#f3e5f5"]) p, g:has(rect[fill="#F3E5F5"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#fff8e1"]) text, g:has(rect[fill="#FFF8E1"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#fff8e1"]) span, g:has(rect[fill="#FFF8E1"]) span,
+          g:has(rect[fill="#fff8e1"]) div, g:has(rect[fill="#FFF8E1"]) div,
+          g:has(rect[fill="#fff8e1"]) p, g:has(rect[fill="#FFF8E1"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#eceff1"]) text, g:has(rect[fill="#ECEFF1"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#eceff1"]) span, g:has(rect[fill="#ECEFF1"]) span,
+          g:has(rect[fill="#eceff1"]) div, g:has(rect[fill="#ECEFF1"]) div,
+          g:has(rect[fill="#eceff1"]) p, g:has(rect[fill="#ECEFF1"]) p { color: #1e293b !important; }
+          
+          g:has(rect[fill="#fce4ec"]) text, g:has(rect[fill="#FCE4EC"]) text { fill: #1e293b !important; }
+          g:has(rect[fill="#fce4ec"]) span, g:has(rect[fill="#FCE4EC"]) span,
+          g:has(rect[fill="#fce4ec"]) div, g:has(rect[fill="#FCE4EC"]) div,
+          g:has(rect[fill="#fce4ec"]) p, g:has(rect[fill="#FCE4EC"]) p { color: #1e293b !important; }
           
           /* 边标签样式 */
           .edgeLabel { background-color: #1e293b !important; }
