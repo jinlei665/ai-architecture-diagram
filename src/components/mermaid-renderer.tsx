@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import mermaid from "mermaid";
-import { Loader2, ZoomIn, ZoomOut, Maximize2, Sparkles } from "lucide-react";
+import { Loader2, ZoomIn, ZoomOut, Maximize2, Sparkles, Move } from "lucide-react";
 
 interface MermaidRendererProps {
   code: string;
@@ -11,25 +11,13 @@ interface MermaidRendererProps {
   isStreaming?: boolean;
 }
 
-// 检测图表类型的关键字
+// 检测图表类型
 const DIAGRAM_KEYWORDS = [
-  "flowchart",
-  "graph",
-  "sequenceDiagram",
-  "classDiagram",
-  "stateDiagram",
-  "erDiagram",
-  "journey",
-  "gantt",
-  "pie",
-  "mindmap",
-  "gitGraph",
-  "quadrantChart",
-  "requirementDiagram",
-  "c4context",
+  "flowchart", "graph", "sequenceDiagram", "classDiagram", "stateDiagram",
+  "erDiagram", "journey", "gantt", "pie", "mindmap", "gitGraph",
+  "quadrantChart", "requirementDiagram", "c4context",
 ];
 
-// 初始化 mermaid
 let mermaidInitialized = false;
 
 function initMermaid() {
@@ -40,20 +28,22 @@ function initMermaid() {
     theme: "dark",
     securityLevel: "loose",
     suppressErrorRendering: true,
-    fontFamily: "system-ui, -apple-system, sans-serif",
-    flowchart: { useMaxWidth: false, htmlLabels: true, curve: "basis", padding: 20 },
-    sequence: { useMaxWidth: false, diagramMarginX: 10, diagramMarginY: 10, actorMargin: 50, width: 150, height: 65 },
-    mindmap: { useMaxWidth: false, padding: 20 },
+    fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+    flowchart: { useMaxWidth: false, htmlLabels: true, curve: "basis", padding: 25 },
+    sequence: { useMaxWidth: false, diagramMarginX: 15, diagramMarginY: 15, actorMargin: 60, width: 160, height: 70 },
+    mindmap: { useMaxWidth: false, padding: 25 },
     er: { useMaxWidth: false },
     themeVariables: {
       darkMode: true,
-      background: "#0a0a0f",
-      primaryColor: "#2563eb",
+      background: "transparent",
+      primaryColor: "#6366f1",
       primaryTextColor: "#ffffff",
-      primaryBorderColor: "#3b82f6",
-      lineColor: "#94a3b8",
-      secondaryColor: "#059669",
-      tertiaryColor: "#7c3aed",
+      primaryBorderColor: "#818cf8",
+      secondaryColor: "#8b5cf6",
+      tertiaryColor: "#a855f7",
+      lineColor: "#64748b",
+      fontFamily: "'Inter', system-ui, sans-serif",
+      fontSize: "14px",
     },
   });
   
@@ -63,22 +53,15 @@ function initMermaid() {
 function canAttemptRender(code: string): boolean {
   const trimmed = code.trim();
   if (trimmed.length < 50) return false;
-  
-  const hasDiagramType = DIAGRAM_KEYWORDS.some((keyword) =>
-    trimmed.toLowerCase().includes(keyword.toLowerCase())
-  );
+  const hasDiagramType = DIAGRAM_KEYWORDS.some(k => trimmed.toLowerCase().includes(k.toLowerCase()));
   if (!hasDiagramType) return false;
-  
   const openBrackets = (trimmed.match(/\[/g) || []).length;
   const closeBrackets = (trimmed.match(/\]/g) || []).length;
-  if (openBrackets - closeBrackets > 2) return false;
-  
-  return true;
+  return openBrackets - closeBrackets <= 2;
 }
 
 function sanitizeMermaidCode(code: string): string {
   let cleanCode = code.trim();
-  
   if (cleanCode.startsWith("```mermaid")) cleanCode = cleanCode.slice(10);
   else if (cleanCode.startsWith("```")) cleanCode = cleanCode.slice(3);
   if (cleanCode.endsWith("```")) cleanCode = cleanCode.slice(0, -3);
@@ -90,13 +73,9 @@ function sanitizeMermaidCode(code: string): string {
   
   for (const line of lines) {
     const trimmed = line.trim();
-    if (DIAGRAM_KEYWORDS.some(keyword => 
-      trimmed.toLowerCase().startsWith(keyword.toLowerCase()) ||
-      trimmed.toLowerCase().includes(keyword.toLowerCase() + " ")
-    )) {
+    if (DIAGRAM_KEYWORDS.some(k => trimmed.toLowerCase().startsWith(k.toLowerCase()) || trimmed.toLowerCase().includes(k.toLowerCase() + " "))) {
       inDiagram = true;
     }
-    
     if (inDiagram) {
       if (trimmed.startsWith("#") && !trimmed.includes("classDef")) continue;
       if (trimmed.startsWith("###") || trimmed.startsWith("**")) continue;
@@ -106,12 +85,10 @@ function sanitizeMermaidCode(code: string): string {
   }
   
   cleanCode = cleanLines.join("\n").trim();
-  cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
-  cleanCode = cleanCode.replace(/<[^>]+>/g, "");
-  cleanCode = cleanCode.replace(/\]class\s/gi, '] class ');
-  cleanCode = cleanCode.replace(/\]class$/gim, '] class');
+  cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "");
+  cleanCode = cleanCode.replace(/\]class\s/gi, '] class ').replace(/\]class$/gim, '] class');
   
-  cleanCode = cleanCode.split("\n").filter(line => {
+  return cleanCode.split("\n").filter(line => {
     const trimmed = line.trim();
     if (trimmed.startsWith("classDef ")) {
       const content = trimmed.substring(9).trim();
@@ -119,47 +96,39 @@ function sanitizeMermaidCode(code: string): string {
     }
     return true;
   }).join("\n");
-  
-  return cleanCode;
 }
 
 function fixIncompleteCode(code: string): string {
   let fixed = code;
-  
   const openBrackets = (fixed.match(/\[/g) || []).length;
   const closeBrackets = (fixed.match(/\]/g) || []).length;
   if (openBrackets > closeBrackets) {
     const lastOpenIndex = fixed.lastIndexOf("[");
     if (lastOpenIndex > -1) {
-      const contentAfterOpen = fixed.substring(lastOpenIndex + 1).trim();
-      const stopIndex = contentAfterOpen.search(/[,，\s]/);
-      if (stopIndex > -1) fixed = fixed.substring(0, lastOpenIndex + 1 + stopIndex) + "]";
-      else if (contentAfterOpen.length > 0) fixed = fixed + "]";
+      const content = fixed.substring(lastOpenIndex + 1).trim();
+      const stop = content.search(/[,，\s]/);
+      fixed = stop > -1 ? fixed.substring(0, lastOpenIndex + 1 + stop) + "]" : fixed + "]";
     }
   }
-  
   if (!fixed.toLowerCase().includes("erdiagram")) {
     const openBraces = (fixed.match(/\{/g) || []).length;
     const closeBraces = (fixed.match(/\}/g) || []).length;
-    for (let i = closeBraces; i < openBraces; i++) fixed = fixed + "\n}";
+    for (let i = closeBraces; i < openBraces; i++) fixed += "\n}";
   }
-  
   const subgraphCount = (fixed.match(/\bsubgraph\b/gi) || []).length;
   const endCount = (fixed.match(/\bend\b/gi) || []).length;
-  for (let i = endCount; i < subgraphCount; i++) fixed = fixed + "\n  end";
+  for (let i = endCount; i < subgraphCount; i++) fixed += "\n  end";
   
-  fixed = fixed.split("\n").map(line => {
+  return fixed.split("\n").map(line => {
     const trimmed = line.trim();
     if (/(-->|-->>|---|->>|->|\.\.>|==>|<-->)\s*$/.test(trimmed)) return "";
     if (/\|[\s]*$/.test(trimmed) || /\&[\s]*$/.test(trimmed)) return "";
     return line;
   }).filter(l => l.trim()).join("\n");
-  
-  return fixed;
 }
 
-// 粒子背景
-function ParticleBackground() {
+// 粒子网络背景
+function ParticleNetwork() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   useEffect(() => {
@@ -169,8 +138,8 @@ function ParticleBackground() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     
+    const dpr = window.devicePixelRatio || 1;
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
       canvas.width = canvas.offsetWidth * dpr;
       canvas.height = canvas.offsetHeight * dpr;
       ctx.scale(dpr, dpr);
@@ -178,49 +147,56 @@ function ParticleBackground() {
     resize();
     window.addEventListener('resize', resize);
     
-    const particles = Array.from({ length: 50 }, () => ({
+    const particles = Array.from({ length: 60 }, () => ({
       x: Math.random() * canvas.offsetWidth,
       y: Math.random() * canvas.offsetHeight,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.5,
-      size: Math.random() * 2 + 1,
-      opacity: Math.random() * 0.5 + 0.2,
-      hue: Math.random() * 60 + 240,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      radius: Math.random() * 1.5 + 0.5,
+      opacity: Math.random() * 0.4 + 0.1,
     }));
     
     let animationId: number;
     
-    const animate = () => {
+    const draw = () => {
       ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
       
-      particles.forEach((p, i) => {
+      // 绘制连线
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.08)';
+      ctx.lineWidth = 0.5;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.globalAlpha = (1 - dist / 120) * 0.5;
+            ctx.stroke();
+          }
+        }
+      }
+      
+      // 绘制粒子
+      ctx.globalAlpha = 1;
+      particles.forEach(p => {
         p.x += p.vx;
         p.y += p.vy;
         if (p.x < 0 || p.x > canvas.offsetWidth) p.vx *= -1;
         if (p.y < 0 || p.y > canvas.offsetHeight) p.vy *= -1;
         
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${p.hue}, 70%, 60%, ${p.opacity})`;
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(167, 139, 250, ${p.opacity})`;
         ctx.fill();
-        
-        particles.slice(i + 1).forEach(p2 => {
-          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
-          if (dist < 100) {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = `hsla(${p.hue}, 50%, 50%, ${0.15 * (1 - dist / 100)})`;
-            ctx.lineWidth = 0.5;
-            ctx.stroke();
-          }
-        });
       });
       
-      animationId = requestAnimationFrame(animate);
+      animationId = requestAnimationFrame(draw);
     };
     
-    animate();
+    draw();
     
     return () => {
       window.removeEventListener('resize', resize);
@@ -228,43 +204,68 @@ function ParticleBackground() {
     };
   }, []);
   
-  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: 0.6 }} />;
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />;
 }
 
 // 骨架屏
 function SkeletonLoader() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[#0a0a0f] overflow-hidden">
-      <ParticleBackground />
-      <div className="relative w-full h-full p-8">
-        <div className="flex justify-center gap-6 mb-12">
+    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#0a0a0f] via-[#0f0f18] to-[#0a0a0f] overflow-hidden">
+      <ParticleNetwork />
+      
+      {/* 装饰光晕 */}
+      <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-[100px] animate-pulse" />
+      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-indigo-500/10 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
+      
+      <div className="relative z-10 flex flex-col items-center gap-6">
+        {/* 加载动画 */}
+        <div className="relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-violet-500 to-indigo-500 rounded-full blur-xl opacity-50 animate-pulse" />
+          <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-2xl shadow-violet-500/30">
+            <Loader2 className="w-8 h-8 text-white animate-spin" />
+          </div>
+        </div>
+        
+        {/* 文字 */}
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <Sparkles className="w-4 h-4 text-violet-400" />
+            <span className="text-base font-medium bg-gradient-to-r from-violet-300 to-indigo-300 bg-clip-text text-transparent">
+              正在生成图表
+            </span>
+          </div>
+          <p className="text-xs text-slate-500">AI 正在分析您的需求...</p>
+        </div>
+        
+        {/* 进度点 */}
+        <div className="flex gap-1.5">
           {[0, 1, 2].map(i => (
-            <div key={i} style={{ animationDelay: `${i * 0.1}s` }}>
-              <div className="h-14 w-36 bg-gradient-to-r from-violet-500/10 via-violet-500/20 to-violet-500/10 rounded-xl animate-pulse" />
-            </div>
+            <div
+              key={i}
+              className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-violet-400 to-indigo-400"
+              style={{ animation: 'bounce 1s ease-in-out infinite', animationDelay: `${i * 0.15}s` }}
+            />
           ))}
         </div>
-        <div className="flex justify-center gap-4 mb-12">
-          {[0, 1, 2, 3].map(i => (
-            <div key={i} style={{ animationDelay: `${i * 0.15}s` }}>
-              <div className="h-16 w-32 bg-gradient-to-r from-blue-500/10 via-blue-500/20 to-blue-500/10 rounded-xl animate-pulse" />
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-center gap-8">
-          {[0, 1, 2].map(i => (
-            <div key={i} style={{ animationDelay: `${i * 0.2}s` }}>
-              <div className="h-12 w-28 bg-gradient-to-r from-emerald-500/10 via-emerald-500/20 to-emerald-500/10 rounded-xl animate-pulse" />
-            </div>
-          ))}
-        </div>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-4 bg-[#0a0a0f]/90 backdrop-blur-sm px-8 py-4 rounded-2xl border border-violet-500/20">
-            <Loader2 className="h-8 w-8 text-violet-400 animate-spin" />
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-400 animate-pulse" />
-              <span className="text-sm text-slate-300 font-medium">正在生成图表</span>
-            </div>
+      </div>
+      
+      {/* 骨架结构 */}
+      <div className="absolute inset-0 flex items-center justify-center opacity-20">
+        <div className="w-full max-w-2xl p-8">
+          <div className="flex justify-center gap-8 mb-16">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="h-12 w-28 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.2}s` }} />
+            ))}
+          </div>
+          <div className="flex justify-center gap-6 mb-16">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="h-14 w-24 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.15}s` }} />
+            ))}
+          </div>
+          <div className="flex justify-center gap-10">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="h-10 w-20 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.25}s` }} />
+            ))}
           </div>
         </div>
       </div>
@@ -273,64 +274,64 @@ function SkeletonLoader() {
 }
 
 // 完成动画
-function RenderCompleteOverlay({ onComplete }: { onComplete: () => void }) {
-  useEffect(() => {
-    const timer = setTimeout(onComplete, 600);
-    return () => clearTimeout(timer);
-  }, [onComplete]);
-  
-  const particles = useMemo(() => {
-    return [...Array(12)].map((_, i) => {
-      const angle = (i * 30) * Math.PI / 180;
-      return { x: Math.cos(angle) * 50, y: Math.sin(angle) * 50, hue: 240 + i * 15, delay: i * 0.05 };
-    });
-  }, []);
-  
+function CompleteAnimation() {
   return (
-    <div className="absolute inset-0 pointer-events-none z-10">
-      <div className="absolute inset-0 bg-gradient-radial from-violet-500/20 via-transparent to-transparent animate-pulse" />
+    <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden">
+      {/* 中心光晕 */}
+      <div 
+        className="absolute inset-0 flex items-center justify-center"
+        style={{ animation: 'completeGlow 0.8s ease-out forwards' }}
+      >
+        <div className="w-32 h-32 rounded-full bg-gradient-to-r from-violet-500/40 to-indigo-500/40 blur-2xl" />
+      </div>
+      
+      {/* 粒子爆发 */}
       <div className="absolute inset-0 flex items-center justify-center">
-        <div className="relative">
-          {particles.map((p, i) => (
+        {Array.from({ length: 16 }).map((_, i) => {
+          const angle = (i * 22.5) * Math.PI / 180;
+          const distance = 80 + Math.random() * 40;
+          return (
             <div
               key={i}
-              className="absolute w-2 h-2 rounded-full"
+              className="absolute w-1.5 h-1.5 rounded-full"
               style={{
-                background: `hsl(${p.hue}, 70%, 60%)`,
-                animation: `particle-burst 0.5s ease-out ${p.delay}s forwards`,
-                transform: `translate(${p.x}px, ${p.y}px)`,
-                opacity: 0,
-              }}
+                background: `linear-gradient(135deg, ${['#8b5cf6', '#6366f1', '#a855f7', '#ec4899'][i % 4]})`,
+                animation: `particleExplode 0.6s ease-out ${i * 0.03}s forwards`,
+                '--tx': `${Math.cos(angle) * distance}px`,
+                '--ty': `${Math.sin(angle) * distance}px`,
+              } as React.CSSProperties}
             />
-          ))}
-        </div>
+          );
+        })}
       </div>
+      
       <style jsx>{`
-        @keyframes particle-burst {
+        @keyframes completeGlow {
+          0% { opacity: 0; transform: scale(0.5); }
+          50% { opacity: 1; transform: scale(1.5); }
+          100% { opacity: 0; transform: scale(2); }
+        }
+        @keyframes particleExplode {
           0% { opacity: 1; transform: translate(0, 0) scale(1); }
-          100% { opacity: 0; transform: translate(var(--tx, 50px), var(--ty, 0)) scale(0); }
+          100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
         }
       `}</style>
     </div>
   );
 }
 
-export function MermaidRenderer({ 
-  code, 
-  className = "", 
-  isStreaming = true 
-}: MermaidRendererProps) {
+export function MermaidRenderer({ code, className = "", isStreaming = true }: MermaidRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>("");
   const [isRendering, setIsRendering] = useState(false);
-  const [showCompleteAnimation, setShowCompleteAnimation] = useState(false);
-  const [hasRendered, setHasRendered] = useState(false);
+  const [showComplete, setShowComplete] = useState(false);
+  const [isReady, setIsReady] = useState(false);
   const renderCountRef = useRef(0);
   const lastCodeRef = useRef<string>("");
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasStreamingRef = useRef(false);
   
-  // 缩放和平移状态
+  // 缩放和平移
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -338,26 +339,27 @@ export function MermaidRenderer({
 
   useEffect(() => { initMermaid(); }, []);
 
-  // 追踪流式状态变化
+  // 追踪流式状态
   useEffect(() => {
     if (wasStreamingRef.current && !isStreaming && svgContent) {
-      setShowCompleteAnimation(true);
+      setShowComplete(true);
+      setTimeout(() => setShowComplete(false), 800);
     }
     wasStreamingRef.current = isStreaming;
   }, [isStreaming, svgContent]);
 
-  // 重置缩放和平移
+  // 重置
   useEffect(() => {
     if (!isStreaming && svgContent) {
       setScale(1);
       setPosition({ x: 0, y: 0 });
+      setTimeout(() => setIsReady(true), 100);
     }
   }, [isStreaming, svgContent]);
 
-  // 渲染 Mermaid 图表
+  // 渲染
   const renderDiagram = useCallback(async (codeToRender: string) => {
-    if (!codeToRender) return;
-    if (codeToRender === lastCodeRef.current) return;
+    if (!codeToRender || codeToRender === lastCodeRef.current) return;
     lastCodeRef.current = codeToRender;
     
     setIsRendering(true);
@@ -375,14 +377,18 @@ export function MermaidRenderer({
         svg = result.svg;
       } catch {
         document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
+        setIsRendering(false);
         return;
       }
       
       document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
       
-      if (!svg || svg.includes('Syntax error') || svg.includes('Parse error') || 
-          svg.includes('Error in text') || svg.includes('mermaid version')) return;
+      if (!svg || svg.includes('Syntax error') || svg.includes('Parse error') || svg.includes('Error in text')) {
+        setIsRendering(false);
+        return;
+      }
       
+      // 思维导图连线优化
       if (processedCode.toLowerCase().includes('mindmap')) {
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = svg;
@@ -392,7 +398,7 @@ export function MermaidRenderer({
             const stroke = el.getAttribute('stroke');
             if (stroke && stroke !== 'none') {
               el.setAttribute('stroke', '#60a5fa');
-              el.setAttribute('stroke-width', '3');
+              el.setAttribute('stroke-width', '2.5');
             }
           });
           svg = svgEl.outerHTML;
@@ -400,7 +406,6 @@ export function MermaidRenderer({
       }
       
       setSvgContent(svg);
-      setHasRendered(true);
     } catch {
       // 静默处理
     } finally {
@@ -409,13 +414,13 @@ export function MermaidRenderer({
   }, [isStreaming]);
 
   useEffect(() => {
-    if (!code) { setSvgContent(""); setHasRendered(false); return; }
+    if (!code) { setSvgContent(""); setIsReady(false); return; }
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 100 : 50);
+    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 150 : 50);
     return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
   }, [code, isStreaming, renderDiagram]);
 
-  // 全局鼠标事件（拖拽平移）
+  // 全局鼠标事件
   useEffect(() => {
     if (isStreaming || !svgContent) return;
     
@@ -440,21 +445,19 @@ export function MermaidRenderer({
   // 滚轮缩放
   useEffect(() => {
     if (isStreaming || !svgContent) return;
-    
     const container = containerRef.current;
     if (!container) return;
     
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      setScale(prev => Math.max(0.25, Math.min(4, prev * delta)));
+      const delta = e.deltaY > 0 ? 0.92 : 1.08;
+      setScale(prev => Math.max(0.2, Math.min(5, prev * delta)));
     };
     
     container.addEventListener('wheel', handleWheel, { passive: false });
     return () => container.removeEventListener('wheel', handleWheel);
   }, [isStreaming, svgContent]);
 
-  // 开始拖拽
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (isStreaming) return;
     e.preventDefault();
@@ -462,84 +465,186 @@ export function MermaidRenderer({
     setIsPanning(true);
   }, [isStreaming, position]);
 
-  const zoomIn = useCallback(() => setScale(prev => Math.min(4, prev * 1.2)), []);
-  const zoomOut = useCallback(() => setScale(prev => Math.max(0.25, prev / 1.2)), []);
-  const resetZoom = useCallback(() => { setScale(1); setPosition({ x: 0, y: 0 }); }, []);
+  const zoomIn = useCallback(() => setScale(prev => Math.min(5, prev * 1.25)), []);
+  const zoomOut = useCallback(() => setScale(prev => Math.max(0.2, prev / 1.25)), []);
+  const resetView = useCallback(() => { setScale(1); setPosition({ x: 0, y: 0 }); }, []);
 
-  const hasMinimumContent = useMemo(() => code && code.trim().length >= 50, [code]);
+  const hasMinContent = useMemo(() => code && code.trim().length >= 50, [code]);
 
   return (
     <div 
       ref={containerRef} 
-      className={`relative overflow-hidden select-none ${className}`}
-      style={{ minHeight: "300px" }}
+      className={`relative overflow-hidden select-none bg-gradient-to-br from-[#0a0a0f] via-[#0e0e18] to-[#0a0a0f] ${className}`}
+      style={{ minHeight: "400px" }}
     >
-      {isStreaming && !svgContent && hasMinimumContent && <SkeletonLoader />}
+      {/* 背景纹理 */}
+      <div className="absolute inset-0 opacity-30" style={{
+        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(139, 92, 246, 0.15) 1px, transparent 0)',
+        backgroundSize: '40px 40px'
+      }} />
       
+      {/* 骨架屏 */}
+      {isStreaming && !svgContent && hasMinContent && <SkeletonLoader />}
+      
+      {/* 空状态 */}
       {!code && (
-        <div className="absolute inset-0 flex items-center justify-center text-slate-500">
-          <span>输入描述后生成图表</span>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 flex items-center justify-center">
+              <Sparkles className="w-8 h-8 text-violet-400" />
+            </div>
+            <p className="text-slate-500">输入描述后生成图表</p>
+          </div>
         </div>
       )}
       
-      {showCompleteAnimation && <RenderCompleteOverlay onComplete={() => setShowCompleteAnimation(false)} />}
+      {/* 完成动画 */}
+      {showComplete && <CompleteAnimation />}
       
+      {/* SVG 内容 */}
       {svgContent && (
         <div 
-          className={`
-            w-full h-full min-h-[300px]
-            ${isStreaming ? "cursor-default" : isPanning ? "cursor-grabbing" : "cursor-grab"}
-          `}
+          className={`w-full h-full min-h-[400px] ${isStreaming ? "cursor-default" : isPanning ? "cursor-grabbing" : "cursor-grab"}`}
           onMouseDown={handleMouseDown}
         >
           <div 
-            className="w-full h-full flex items-center justify-center p-4"
+            className="w-full h-full flex items-center justify-center p-6"
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-              transition: isPanning ? 'none' : 'transform 0.15s ease-out',
+              transition: isPanning ? 'none' : 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
             }}
-            dangerouslySetInnerHTML={{ __html: svgContent }}
-          />
+          >
+            <div 
+              className={`transition-all duration-700 ${isReady && !isStreaming ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+              dangerouslySetInnerHTML={{ __html: svgContent }}
+            />
+          </div>
         </div>
       )}
       
       {/* 缩放控制 */}
       {svgContent && !isStreaming && (
-        <div className="absolute bottom-4 right-4 flex items-center gap-1 bg-[#14141c]/95 backdrop-blur-md rounded-xl p-1.5 border border-white/10 shadow-xl">
-          <button onClick={zoomOut} className="p-2 hover:bg-white/10 rounded-lg transition-colors" title="缩小">
-            <ZoomOut className="h-4 w-4 text-slate-300" />
+        <div 
+          className="absolute bottom-5 right-5 flex items-center gap-0.5 bg-[#12121a]/95 backdrop-blur-xl rounded-2xl p-1 border border-white/[0.08] shadow-2xl shadow-black/50"
+          style={{ animation: 'slideUp 0.4s ease-out' }}
+        >
+          <button onClick={zoomOut} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="缩小">
+            <ZoomOut className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
-          <span className="text-xs text-slate-300 w-12 text-center font-medium">{Math.round(scale * 100)}%</span>
-          <button onClick={zoomIn} className="p-2 hover:bg-white/10 rounded-lg transition-colors" title="放大">
-            <ZoomIn className="h-4 w-4 text-slate-300" />
+          <div className="px-2 min-w-[52px] text-center">
+            <span className="text-xs font-medium text-slate-300 tabular-nums">{Math.round(scale * 100)}%</span>
+          </div>
+          <button onClick={zoomIn} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="放大">
+            <ZoomIn className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
-          <div className="w-px h-5 bg-white/10 mx-1" />
-          <button onClick={resetZoom} className="p-2 hover:bg-white/10 rounded-lg transition-colors" title="重置">
-            <Maximize2 className="h-4 w-4 text-slate-300" />
+          <div className="w-px h-6 bg-white/[0.08] mx-1" />
+          <button onClick={resetView} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="重置视图">
+            <Maximize2 className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
         </div>
       )}
       
       {/* 操作提示 */}
       {svgContent && !isStreaming && (
-        <div className="absolute bottom-4 left-4 flex items-center gap-2 bg-[#14141c]/95 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10">
-          <span className="text-xs text-slate-400">🖱️ 拖拽平移 · 滚轮缩放</span>
+        <div 
+          className="absolute bottom-5 left-5 flex items-center gap-3 bg-[#12121a]/95 backdrop-blur-xl px-4 py-2.5 rounded-2xl border border-white/[0.08] shadow-2xl shadow-black/50"
+          style={{ animation: 'slideUp 0.4s ease-out 0.1s backwards' }}
+        >
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <Move className="w-3.5 h-3.5" />
+            <span>拖拽平移</span>
+          </div>
+          <div className="w-px h-4 bg-white/[0.08]" />
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="text-base">🖱️</span>
+            <span>滚轮缩放</span>
+          </div>
         </div>
       )}
       
+      {/* 渲染中指示器 */}
       {isRendering && svgContent && (
-        <div className="absolute top-4 right-4 flex items-center gap-2 bg-violet-500/20 px-3 py-2 rounded-xl">
-          <Loader2 className="h-4 w-4 text-violet-400 animate-spin" />
-          <span className="text-xs text-violet-300">更新中...</span>
+        <div className="absolute top-4 right-4 flex items-center gap-2 bg-violet-500/20 backdrop-blur-sm px-3 py-2 rounded-xl border border-violet-500/20">
+          <Loader2 className="w-4 h-4 text-violet-400 animate-spin" />
+          <span className="text-xs text-violet-300 font-medium">更新中...</span>
         </div>
       )}
       
+      {/* 全局样式 */}
       <style jsx global>{`
+        @keyframes slideUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        
         .mermaid svg { max-width: none; height: auto; }
-        .mermaid .node { transition: filter 0.2s ease, transform 0.2s ease; }
-        .mermaid .node:hover { filter: brightness(1.15) drop-shadow(0 0 8px rgba(139, 92, 246, 0.3)); transform: scale(1.02); }
-        .mermaid .edgePath { transition: filter 0.2s ease; }
-        .mermaid .edgePath:hover { filter: brightness(1.3) drop-shadow(0 0 4px rgba(139, 92, 246, 0.5)); }
+        
+        /* 节点样式 */
+        .mermaid .node rect,
+        .mermaid .node circle,
+        .mermaid .node ellipse,
+        .mermaid .node polygon,
+        .mermaid .node path {
+          filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+          transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .mermaid .node:hover rect,
+        .mermaid .node:hover circle,
+        .mermaid .node:hover ellipse,
+        .mermaid .node:hover polygon,
+        .mermaid .node:hover path {
+          filter: drop-shadow(0 8px 16px rgba(139, 92, 246, 0.4)) brightness(1.1);
+          transform: scale(1.02);
+        }
+        
+        /* 连接线 */
+        .mermaid .edgePath path {
+          transition: stroke 0.3s ease, stroke-width 0.3s ease;
+        }
+        
+        .mermaid .edgePath:hover path {
+          stroke: #8b5cf6 !important;
+          stroke-width: 2.5px !important;
+        }
+        
+        /* 标签 */
+        .mermaid .label {
+          font-family: 'Inter', system-ui, sans-serif !important;
+          transition: color 0.2s ease;
+        }
+        
+        .mermaid .node:hover .label {
+          color: #fff !important;
+        }
+        
+        /* 思维导图 */
+        .mermaid .mindmap-node {
+          transition: transform 0.2s ease, filter 0.2s ease;
+        }
+        
+        .mermaid .mindmap-node:hover {
+          transform: scale(1.05);
+          filter: brightness(1.2);
+        }
+        
+        /* 时序图 */
+        .mermaid .actor {
+          transition: filter 0.2s ease;
+        }
+        
+        .mermaid .actor:hover {
+          filter: brightness(1.2) drop-shadow(0 0 8px rgba(139, 92, 246, 0.3));
+        }
+        
+        /* 状态图 */
+        .mermaid .statediagram-state {
+          transition: filter 0.2s ease;
+        }
+        
+        .mermaid .statediagram-state:hover {
+          filter: brightness(1.2);
+        }
       `}</style>
     </div>
   );
