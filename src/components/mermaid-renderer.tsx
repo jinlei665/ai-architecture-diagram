@@ -150,21 +150,6 @@ function sanitizeMermaidCode(code: string): string {
   cleanCode = cleanCode.replace(/<br\s*\/?>/gi, " ");
   cleanCode = cleanCode.replace(/<[^>]+>/g, "");
   
-  // 修复节点定义后缺少空格的问题
-  cleanCode = cleanCode.replace(/\]class\s/gi, '] class ');
-  cleanCode = cleanCode.replace(/\]class$/gim, '] class');
-  
-  // 修复不完整的 classDef 语句
-  cleanCode = cleanCode.split("\n").filter(line => {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("classDef ")) {
-      const content = trimmed.substring(9).trim();
-      // 必须有类名和有效的样式定义
-      return content.includes(":") && /\w+:\S+/.test(content);
-    }
-    return true;
-  }).join("\n");
-  
   return cleanCode;
 }
 
@@ -172,17 +157,86 @@ function sanitizeMermaidCode(code: string): string {
 function fixIncompleteCode(code: string): string {
   let fixed = code;
   
-  // 闭合未完成的方括号
+  // ===== 关键修复：确保语句之间有正确的分隔 =====
+  
+  // 1. 修复 ]class → ] class（节点定义后缺少空格）
+  fixed = fixed.replace(/\]class(\s)/gi, '] class$1');
+  fixed = fixed.replace(/\]class$/gim, '] class');
+  
+  // 2. 修复 endclass → end\nclass（end 后缺少换行）
+  fixed = fixed.replace(/\bendclass\b/gi, 'end\n  class ');
+  fixed = fixed.replace(/\bend(\s*)class\b/gi, 'end\n  class ');
+  
+  // 3. 修复 }class → }\nclass（大括号后缺少换行）
+  fixed = fixed.replace(/\}class(\s)/gi, '}\n  class $1');
+  fixed = fixed.replace(/\}class$/gim, '}\n  class');
+  
+  // 4. 修复样式值后直接跟 classDef 的情况
+  // 如 color:#fffclassDef → color:#fff\nclassDef
+  fixed = fixed.replace(/([a-zA-Z]+:[#\w,\-]+)classDef\b/gi, '$1\nclassDef ');
+  
+  // 5. 修复样式值后直接跟 class 的情况
+  fixed = fixed.replace(/([a-zA-Z]+:[#\w,\-]+)class\s/gi, '$1\nclass ');
+  
+  // 6. 修复样式值后直接跟 subgraph 的情况
+  fixed = fixed.replace(/([a-zA-Z]+:[#\w,\-]+)subgraph\b/gi, '$1\n  subgraph ');
+  
+  // 7. 修复 end 后直接跟节点定义的情况
+  fixed = fixed.replace(/\bend\s*([A-Z]\w*\[)/gi, 'end\n  $1');
+  
+  // ===== 处理不完整的 class 语句 =====
+  // 移除末尾有逗号但没有第二个参数的 class 语句
+  // 如 "class ParallelTask," → 移除整行
+  fixed = fixed.split("\n").map(line => {
+    const trimmed = line.trim();
+    
+    // 检测不完整的 class 语句：以逗号结尾
+    if (trimmed.startsWith("class ") && trimmed.endsWith(",")) {
+      return ""; // 移除不完整的 class 语句
+    }
+    
+    // 检测不完整的 class 语句：只有一个参数
+    if (trimmed.startsWith("class ")) {
+      const content = trimmed.substring(6).trim();
+      const parts = content.split(/[\s,]+/).filter(p => p);
+      // class 语句需要至少两个参数：节点ID和类名
+      if (parts.length < 2) {
+        return "";
+      }
+    }
+    
+    return line;
+  }).filter(l => l.trim()).join("\n");
+  
+  // ===== 处理不完整的 classDef 语句 =====
+  fixed = fixed.split("\n").filter(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("classDef ")) {
+      const content = trimmed.substring(9).trim();
+      // 必须有类名
+      if (!content) return false;
+      
+      // 必须有有效的样式定义
+      if (!content.includes(":")) return false;
+      
+      // 样式值不能为空
+      const styleMatch = content.match(/\w+:(\S*)/);
+      if (styleMatch && !styleMatch[1]) return false;
+      
+      return true;
+    }
+    return true;
+  }).join("\n");
+  
+  // ===== 闭合未完成的方括号 =====
   const openBrackets = (fixed.match(/\[/g) || []).length;
   const closeBrackets = (fixed.match(/\]/g) || []).length;
   const bracketDiff = openBrackets - closeBrackets;
   
   if (bracketDiff > 0) {
-    // 找到最后一个未闭合的 [
     const lastOpenIndex = fixed.lastIndexOf("[");
     if (lastOpenIndex > -1) {
       const contentAfterOpen = fixed.substring(lastOpenIndex + 1).trim();
-      // 截取到第一个逗号或空格
       const stopIndex = contentAfterOpen.search(/[,，\s]/);
       if (stopIndex > -1) {
         fixed = fixed.substring(0, lastOpenIndex + 1 + stopIndex) + "]";
@@ -192,21 +246,20 @@ function fixIncompleteCode(code: string): string {
     }
   }
   
-  // 闭合未完成的大括号（非 ER 图）
+  // ===== 闭合未完成的大括号（非 ER 图）=====
   if (!fixed.toLowerCase().includes("erdiagram")) {
     const openBraces = (fixed.match(/\{/g) || []).length;
     const closeBraces = (fixed.match(/\}/g) || []).length;
     const braceDiff = openBraces - closeBraces;
     
     if (braceDiff > 0) {
-      // 简单地在末尾添加闭合括号
       for (let i = 0; i < braceDiff; i++) {
         fixed = fixed + "\n}";
       }
     }
   }
   
-  // 闭合未完成的 subgraph
+  // ===== 闭合未完成的 subgraph =====
   const subgraphCount = (fixed.match(/\bsubgraph\b/gi) || []).length;
   const endCount = (fixed.match(/\bend\b/gi) || []).length;
   const subgraphDiff = subgraphCount - endCount;
@@ -217,10 +270,10 @@ function fixIncompleteCode(code: string): string {
     }
   }
   
-  // 移除行尾不完整的连接符号
+  // ===== 移除行尾不完整的连接符号 =====
   fixed = fixed.split("\n").map(line => {
     const trimmed = line.trim();
-    // 移除以 --> 或其他连接符结尾但没有目标的行
+    // 移除以连接符结尾但没有目标的行
     if (/(-->|-->>|---|->>|->|\.\.>|==>|<-->)\s*$/.test(trimmed)) {
       return "";
     }
@@ -230,6 +283,16 @@ function fixIncompleteCode(code: string): string {
     }
     return line;
   }).filter(l => l.trim()).join("\n");
+  
+  // ===== 最终清理：确保没有空行导致的连续语句 =====
+  fixed = fixed
+    .split("\n")
+    .filter((line, index, arr) => {
+      // 保留所有非空行
+      if (line.trim()) return true;
+      return false;
+    })
+    .join("\n");
   
   return fixed;
 }
@@ -288,6 +351,7 @@ export function MermaidRenderer({
   const renderCountRef = useRef(0);
   const lastCodeRef = useRef<string>("");
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lastValidSvgRef = useRef<string>("");
 
   // 初始化 mermaid
   useEffect(() => {
@@ -306,7 +370,7 @@ export function MermaidRenderer({
     setError(null);
     
     try {
-      // 清理和修复代码
+      // 清理代码
       let processedCode = sanitizeMermaidCode(codeToRender);
       
       // 如果正在流式接收，修复不完整的代码
@@ -332,13 +396,11 @@ export function MermaidRenderer({
       
       // 修复思维导图连线颜色
       if (processedCode.toLowerCase().includes('mindmap')) {
-        // 创建临时容器来修改 SVG
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = svg;
         const svgEl = tempDiv.querySelector('svg');
         
         if (svgEl) {
-          // 强制设置所有连线颜色为明亮蓝色
           svgEl.querySelectorAll('path, line').forEach(el => {
             const currentStroke = el.getAttribute('stroke');
             if (currentStroke && currentStroke !== 'none') {
@@ -350,13 +412,18 @@ export function MermaidRenderer({
         }
       }
       
+      // 保存成功的渲染结果
+      lastValidSvgRef.current = styledSvg;
       setSvgContent(styledSvg);
       setError(null);
     } catch (err) {
       console.error("Mermaid render error:", err);
       
-      // 如果正在流式接收，不要显示错误，保持上一个成功的渲染
-      if (!isStreaming) {
+      // 如果正在流式接收，保持上一个成功的渲染
+      if (isStreaming && lastValidSvgRef.current) {
+        // 保持上一个有效的 SVG，不更新
+        console.log("Keeping last valid SVG during streaming");
+      } else if (!isStreaming) {
         const errorMessage = err instanceof Error ? err.message : "渲染失败";
         setError(errorMessage);
       }
@@ -365,21 +432,20 @@ export function MermaidRenderer({
     }
   }, [isStreaming]);
 
-  // 防抖渲染（流式接收时使用较短的延迟）
+  // 防抖渲染
   useEffect(() => {
     if (!code) {
       setSvgContent("");
       setError(null);
+      lastValidSvgRef.current = "";
       return;
     }
     
-    // 清除之前的定时器
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
     
-    // 流式接收时使用较短的延迟，实现更实时的渲染
-    const delay = isStreaming ? 100 : 50;
+    const delay = isStreaming ? 150 : 50;
     
     debounceTimerRef.current = setTimeout(() => {
       renderDiagram(code);
@@ -392,7 +458,6 @@ export function MermaidRenderer({
     };
   }, [code, isStreaming, renderDiagram]);
 
-  // 检测代码是否有足够内容开始渲染
   const hasMinimumContent = useMemo(() => {
     return code && code.trim().length >= 50;
   }, [code]);
@@ -403,7 +468,7 @@ export function MermaidRenderer({
       className={`relative overflow-auto ${className}`}
       style={{ minHeight: "300px" }}
     >
-      {/* 骨架屏 - 在开始生成但还没有可渲染内容时显示 */}
+      {/* 骨架屏 */}
       {isStreaming && !svgContent && hasMinimumContent && (
         <SkeletonLoader />
       )}
@@ -415,7 +480,7 @@ export function MermaidRenderer({
         </div>
       )}
       
-      {/* 错误状态 */}
+      {/* 错误状态 - 只在非流式时显示 */}
       {error && !isStreaming && (
         <div className="absolute inset-0 flex items-center justify-center p-4">
           <div className="text-center max-w-md">
@@ -430,7 +495,7 @@ export function MermaidRenderer({
         </div>
       )}
       
-      {/* SVG 内容 - 实时渲染 */}
+      {/* SVG 内容 */}
       {svgContent && (
         <div 
           className={`
