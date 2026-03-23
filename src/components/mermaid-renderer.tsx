@@ -652,6 +652,55 @@ function sanitizeMermaidCode(code: string): string {
     }
   );
   
+  // === ER 图专用修复 ===
+  if (cleanCode.toLowerCase().includes("erdiagram")) {
+    // 修复无效的约束符号（如 UK1, PK1, FK1 等）
+    // Mermaid 只接受 PK, FK, UK，不接受带数字的变体
+    cleanCode = cleanCode.replace(/\b(PK|FK|UK)\d+\b/gi, (match, constraint) => {
+      return constraint.toUpperCase(); // 移除数字，只保留约束符号
+    });
+    
+    // 修复字段定义中的无效格式
+    // 格式应为: fieldName type [constraint]
+    // 错误格式如: fieldName type constraint1, constraint2
+    cleanCode = cleanCode.replace(
+      /(\w+)\s+(string|int|decimal|datetime|boolean|text)\s+(\w+)(?:,\s*\w+)+/gi,
+      (match, fieldName, fieldType, _rest) => {
+        return `${fieldName} ${fieldType}`;
+      }
+    );
+    
+    // 移除字段定义中多余的数字（可能是 LLM 幻觉）
+    // 例如: "string phone UK1" -> "string phone UK"
+    // 例如: "int age 123" -> "int age"
+    const lines = cleanCode.split('\n');
+    const fixedLines = lines.map(line => {
+      const trimmed = line.trim();
+      
+      // 检查是否在实体定义块内（检查是否是以字段类型开头的行）
+      if (/^\s*(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed) || 
+          /^\s*\w+\s+(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed)) {
+        // 修复字段定义：移除多余的数字
+        // 有效格式: fieldName type 或 fieldName type PK/FK/UK
+        let fixed = line;
+        
+        // 移除约束符号后的数字
+        fixed = fixed.replace(/(PK|FK|UK)(\d+)/gi, '$1');
+        
+        // 移除字段类型后面多余的数字（不是约束符号）
+        // 例如: "int id 123" -> "int id"
+        fixed = fixed.replace(/(string|int|decimal|datetime|boolean|text)\s+(\w+)\s+(\d+)(?!\s*(?:PK|FK|UK))/gi, '$1 $2');
+        
+        return fixed;
+      }
+      
+      return line;
+    });
+    cleanCode = fixedLines.join('\n');
+    
+    console.log("ER diagram field definitions cleaned");
+  }
+  
   // 修复节点文本中的特殊字符（非 ER 图）
   // 注意：不要替换英文括号，因为 Mermaid 需要它们来表示特殊形状
   // 圆柱形: [(...)] 圆形: ((...)) 菱形: {...} 六边形: {{...}}
@@ -865,6 +914,15 @@ export function MermaidRenderer({
         fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
         fontSize: "14px",
         nodeTextColor: "#e2e8f0",
+        // ER 图专用变量
+        erFillColor: "#1e293b",
+        erStrokeColor: "#8b5cf6",
+        erTextColor: "#e2e8f0",
+        erEntityBoxColor: "#1e293b",
+        erEntityBoxStroke: "#8b5cf6",
+        erAttributeBoxColor: "#334155",
+        erRelationshipLineColor: "#8b5cf6",
+        erRelationshipLabelColor: "#e2e8f0",
       },
       flowchart: {
         useMaxWidth: false,
