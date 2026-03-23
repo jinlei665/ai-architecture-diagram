@@ -935,12 +935,13 @@ export function MermaidRenderer({
       startOnLoad: false,
       theme: "base",
       themeVariables: {
-        primaryColor: "#8b5cf6",
+        // 主色调 - 节点使用深色背景，确保与浅色文字对比度
+        primaryColor: "#1e293b",
         primaryTextColor: "#e2e8f0",
-        primaryBorderColor: "#a78bfa",
+        primaryBorderColor: "#8b5cf6",
         lineColor: "#64748b",
-        secondaryColor: "#1e293b",
-        // tertiaryColor 用于关系标签背景，需要是深色但可见
+        secondaryColor: "#334155",
+        // tertiaryColor 用于关系标签背景
         tertiaryColor: "#1e293b",
         background: "#0a0a0f",
         mainBkg: "#1e293b",

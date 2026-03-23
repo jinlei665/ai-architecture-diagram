@@ -241,17 +241,22 @@ body {
   color: #e2e8f0 !important;
 }
 
-/* 集群/子图样式 */
+/* 集群/子图样式 - 深色主题 */
 .mermaid-container .cluster rect {
-  fill: oklch(0.97 0.01 250);
-  stroke: oklch(0.85 0.02 250);
+  fill: #0f172a !important;
+  stroke: #475569 !important;
   stroke-width: 2px;
   rx: 8px;
   transition: filter 0.3s ease;
 }
 
 .mermaid-container .cluster:hover rect {
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.08));
+  filter: drop-shadow(0 2px 8px rgba(139, 92, 246, 0.3));
+}
+
+.mermaid-container .cluster .cluster-label,
+.mermaid-container .cluster text {
+  fill: #94a3b8 !important;
 }
 
 /* 时序图样式 */
