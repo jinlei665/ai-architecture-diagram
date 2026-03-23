@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import mermaid from "mermaid";
-import { Loader2 } from "lucide-react";
+import { Loader2, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 
 interface MermaidRendererProps {
   code: string;
   className?: string;
   animated?: boolean;
-  isStreaming?: boolean; // 是否正在流式接收数据
+  isStreaming?: boolean;
 }
 
 // 检测图表类型的关键字
@@ -41,13 +41,13 @@ function initMermaid() {
     securityLevel: "loose",
     fontFamily: "system-ui, -apple-system, sans-serif",
     flowchart: {
-      useMaxWidth: true,
+      useMaxWidth: false,
       htmlLabels: true,
       curve: "basis",
       padding: 20,
     },
     sequence: {
-      useMaxWidth: true,
+      useMaxWidth: false,
       diagramMarginX: 10,
       diagramMarginY: 10,
       actorMargin: 50,
@@ -55,11 +55,11 @@ function initMermaid() {
       height: 65,
     },
     mindmap: {
-      useMaxWidth: true,
+      useMaxWidth: false,
       padding: 20,
     },
     er: {
-      useMaxWidth: true,
+      useMaxWidth: false,
     },
     themeVariables: {
       darkMode: true,
@@ -80,10 +80,8 @@ function initMermaid() {
 function canAttemptRender(code: string): boolean {
   const trimmed = code.trim();
   
-  // 至少要有一些内容
   if (trimmed.length < 50) return false;
   
-  // 必须包含图表类型声明
   const hasDiagramType = DIAGRAM_KEYWORDS.some((keyword) =>
     trimmed.toLowerCase().includes(keyword.toLowerCase())
   );
@@ -92,7 +90,6 @@ function canAttemptRender(code: string): boolean {
   // 基本的括号检查（宽松）
   const openBrackets = (trimmed.match(/\[/g) || []).length;
   const closeBrackets = (trimmed.match(/\]/g) || []).length;
-  // 允许一定的不平衡（正在生成中）
   if (openBrackets - closeBrackets > 2) return false;
   
   return true;
@@ -126,7 +123,6 @@ function sanitizeMermaidCode(code: string): string {
   for (const line of lines) {
     const trimmed = line.trim();
     
-    // 检测图表类型开始
     if (DIAGRAM_KEYWORDS.some(keyword => 
       trimmed.toLowerCase().startsWith(keyword.toLowerCase()) ||
       trimmed.toLowerCase().includes(keyword.toLowerCase() + " ")
@@ -135,7 +131,6 @@ function sanitizeMermaidCode(code: string): string {
     }
     
     if (inDiagram) {
-      // 跳过纯 Markdown 格式的行
       if (trimmed.startsWith("#") && !trimmed.includes("classDef")) continue;
       if (trimmed.startsWith("###") || trimmed.startsWith("**")) continue;
       if (trimmed.startsWith("1.") || trimmed.startsWith("- ")) continue;
@@ -159,7 +154,6 @@ function sanitizeMermaidCode(code: string): string {
     const trimmed = line.trim();
     if (trimmed.startsWith("classDef ")) {
       const content = trimmed.substring(9).trim();
-      // 必须有类名和有效的样式定义
       return content.includes(":") && /\w+:\S+/.test(content);
     }
     return true;
@@ -178,11 +172,9 @@ function fixIncompleteCode(code: string): string {
   const bracketDiff = openBrackets - closeBrackets;
   
   if (bracketDiff > 0) {
-    // 找到最后一个未闭合的 [
     const lastOpenIndex = fixed.lastIndexOf("[");
     if (lastOpenIndex > -1) {
       const contentAfterOpen = fixed.substring(lastOpenIndex + 1).trim();
-      // 截取到第一个逗号或空格
       const stopIndex = contentAfterOpen.search(/[,，\s]/);
       if (stopIndex > -1) {
         fixed = fixed.substring(0, lastOpenIndex + 1 + stopIndex) + "]";
@@ -199,7 +191,6 @@ function fixIncompleteCode(code: string): string {
     const braceDiff = openBraces - closeBraces;
     
     if (braceDiff > 0) {
-      // 简单地在末尾添加闭合括号
       for (let i = 0; i < braceDiff; i++) {
         fixed = fixed + "\n}";
       }
@@ -220,11 +211,9 @@ function fixIncompleteCode(code: string): string {
   // 移除行尾不完整的连接符号
   fixed = fixed.split("\n").map(line => {
     const trimmed = line.trim();
-    // 移除以 --> 或其他连接符结尾但没有目标的行
     if (/(-->|-->>|---|->>|->|\.\.>|==>|<-->)\s*$/.test(trimmed)) {
       return "";
     }
-    // 移除以 | 或 & 结尾的行
     if (/\|[\s]*$/.test(trimmed) || /\&[\s]*$/.test(trimmed)) {
       return "";
     }
@@ -282,17 +271,33 @@ export function MermaidRenderer({
   isStreaming = true 
 }: MermaidRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const svgContainerRef = useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
   const [isRendering, setIsRendering] = useState(false);
   const renderCountRef = useRef(0);
   const lastCodeRef = useRef<string>("");
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // 缩放和平移状态
+  const [scale, setScale] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
+  const isMouseDownRef = useRef(false);
 
   // 初始化 mermaid
   useEffect(() => {
     initMermaid();
   }, []);
+
+  // 重置缩放和平移（当生成完成时）
+  useEffect(() => {
+    if (!isStreaming && svgContent) {
+      // 生成完成时重置视图
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+    }
+  }, [isStreaming, svgContent]);
 
   // 渲染 Mermaid 图表
   const renderDiagram = useCallback(async (codeToRender: string) => {
@@ -303,7 +308,6 @@ export function MermaidRenderer({
     lastCodeRef.current = codeToRender;
     
     setIsRendering(true);
-    setError(null);
     
     try {
       // 清理和修复代码
@@ -316,7 +320,6 @@ export function MermaidRenderer({
       
       // 检查是否可以尝试渲染
       if (!canAttemptRender(processedCode)) {
-        // 代码还不完整，保持当前状态
         setIsRendering(false);
         return;
       }
@@ -324,7 +327,7 @@ export function MermaidRenderer({
       // 生成唯一 ID
       const id = `mermaid-${++renderCountRef.current}`;
       
-      // 渲染
+      // 渲染（静默处理错误）
       const { svg } = await mermaid.render(id, processedCode);
       
       // 应用自定义样式
@@ -332,13 +335,11 @@ export function MermaidRenderer({
       
       // 修复思维导图连线颜色
       if (processedCode.toLowerCase().includes('mindmap')) {
-        // 创建临时容器来修改 SVG
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = svg;
         const svgEl = tempDiv.querySelector('svg');
         
         if (svgEl) {
-          // 强制设置所有连线颜色为明亮蓝色
           svgEl.querySelectorAll('path, line').forEach(el => {
             const currentStroke = el.getAttribute('stroke');
             if (currentStroke && currentStroke !== 'none') {
@@ -351,34 +352,25 @@ export function MermaidRenderer({
       }
       
       setSvgContent(styledSvg);
-      setError(null);
-    } catch (err) {
-      console.error("Mermaid render error:", err);
-      
-      // 如果正在流式接收，不要显示错误，保持上一个成功的渲染
-      if (!isStreaming) {
-        const errorMessage = err instanceof Error ? err.message : "渲染失败";
-        setError(errorMessage);
-      }
+    } catch {
+      // 静默处理解析错误，不输出到控制台
+      // 保持上一个成功的渲染结果
     } finally {
       setIsRendering(false);
     }
   }, [isStreaming]);
 
-  // 防抖渲染（流式接收时使用较短的延迟）
+  // 防抖渲染
   useEffect(() => {
     if (!code) {
       setSvgContent("");
-      setError(null);
       return;
     }
     
-    // 清除之前的定时器
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
     
-    // 流式接收时使用较短的延迟，实现更实时的渲染
     const delay = isStreaming ? 100 : 50;
     
     debounceTimerRef.current = setTimeout(() => {
@@ -392,6 +384,65 @@ export function MermaidRenderer({
     };
   }, [code, isStreaming, renderDiagram]);
 
+  // 鼠标按下事件
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (isStreaming) return; // 流式接收时禁用拖拽
+    
+    isMouseDownRef.current = true;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      posX: position.x,
+      posY: position.y
+    };
+    setIsDragging(true);
+  }, [isStreaming, position]);
+
+  // 鼠标移动事件
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (!isMouseDownRef.current || isStreaming) return;
+    
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    
+    setPosition({
+      x: dragStartRef.current.posX + dx,
+      y: dragStartRef.current.posY + dy
+    });
+  }, [isStreaming]);
+
+  // 鼠标释放事件
+  const handleMouseUp = useCallback(() => {
+    isMouseDownRef.current = false;
+    setIsDragging(false);
+  }, []);
+
+  // 滚轮缩放事件（需要按住鼠标左键）
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    if (!isMouseDownRef.current || isStreaming) return;
+    
+    e.preventDefault();
+    
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const newScale = Math.max(0.25, Math.min(4, scale * delta));
+    
+    setScale(newScale);
+  }, [scale, isStreaming]);
+
+  // 缩放按钮
+  const zoomIn = useCallback(() => {
+    setScale(prev => Math.min(4, prev * 1.2));
+  }, []);
+  
+  const zoomOut = useCallback(() => {
+    setScale(prev => Math.max(0.25, prev / 1.2));
+  }, []);
+  
+  const resetZoom = useCallback(() => {
+    setScale(1);
+    setPosition({ x: 0, y: 0 });
+  }, []);
+
   // 检测代码是否有足够内容开始渲染
   const hasMinimumContent = useMemo(() => {
     return code && code.trim().length >= 50;
@@ -400,10 +451,10 @@ export function MermaidRenderer({
   return (
     <div 
       ref={containerRef} 
-      className={`relative overflow-auto ${className}`}
+      className={`relative overflow-hidden ${className}`}
       style={{ minHeight: "300px" }}
     >
-      {/* 骨架屏 - 在开始生成但还没有可渲染内容时显示 */}
+      {/* 骨架屏 */}
       {isStreaming && !svgContent && hasMinimumContent && (
         <SkeletonLoader />
       )}
@@ -415,32 +466,74 @@ export function MermaidRenderer({
         </div>
       )}
       
-      {/* 错误状态 */}
-      {error && !isStreaming && (
-        <div className="absolute inset-0 flex items-center justify-center p-4">
-          <div className="text-center max-w-md">
-            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-red-500/10 flex items-center justify-center">
-              <svg className="w-6 h-6 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <p className="text-red-400 text-sm mb-2">渲染出错</p>
-            <p className="text-slate-500 text-xs">{error}</p>
-          </div>
+      {/* SVG 内容 - 支持缩放和平移 */}
+      {svgContent && (
+        <div 
+          ref={svgContainerRef}
+          className={`
+            w-full h-full cursor-grab
+            ${isDragging ? "cursor-grabbing" : ""}
+            ${isStreaming ? "cursor-default" : ""}
+          `}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onWheel={handleWheel}
+        >
+          <div 
+            className={`
+              origin-center transition-opacity duration-200
+              ${animated ? "animate-fadeIn" : ""}
+              ${isRendering ? "opacity-70" : "opacity-100"}
+            `}
+            style={{
+              transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+              transition: isDragging ? 'none' : 'transform 0.1s ease-out'
+            }}
+            dangerouslySetInnerHTML={{ __html: svgContent }}
+          />
         </div>
       )}
       
-      {/* SVG 内容 - 实时渲染 */}
-      {svgContent && (
-        <div 
-          className={`
-            flex items-center justify-center p-4
-            ${animated ? "animate-fadeIn" : ""}
-            ${isRendering ? "opacity-70" : "opacity-100"}
-            transition-opacity duration-200
-          `}
-          dangerouslySetInnerHTML={{ __html: svgContent }}
-        />
+      {/* 缩放控制按钮 - 仅在生成完成后显示 */}
+      {svgContent && !isStreaming && (
+        <div className="absolute bottom-4 right-4 flex items-center gap-1 bg-[#14141c]/90 backdrop-blur-sm rounded-lg p-1 border border-white/10">
+          <button
+            onClick={zoomOut}
+            className="p-1.5 hover:bg-white/10 rounded transition-colors"
+            title="缩小"
+          >
+            <ZoomOut className="h-4 w-4 text-slate-400" />
+          </button>
+          <span className="text-xs text-slate-500 w-12 text-center">
+            {Math.round(scale * 100)}%
+          </span>
+          <button
+            onClick={zoomIn}
+            className="p-1.5 hover:bg-white/10 rounded transition-colors"
+            title="放大"
+          >
+            <ZoomIn className="h-4 w-4 text-slate-400" />
+          </button>
+          <div className="w-px h-4 bg-white/10 mx-1" />
+          <button
+            onClick={resetZoom}
+            className="p-1.5 hover:bg-white/10 rounded transition-colors"
+            title="重置视图"
+          >
+            <Maximize2 className="h-4 w-4 text-slate-400" />
+          </button>
+        </div>
+      )}
+      
+      {/* 操作提示 - 仅在生成完成后显示 */}
+      {svgContent && !isStreaming && (
+        <div className="absolute bottom-4 left-4 flex items-center gap-2 bg-[#14141c]/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/10">
+          <span className="text-xs text-slate-500">
+            🖱️ 按住左键拖拽平移 · 按住左键+滚轮缩放
+          </span>
+        </div>
       )}
       
       {/* 渲染中指示器 */}
@@ -448,14 +541,6 @@ export function MermaidRenderer({
         <div className="absolute top-2 right-2 flex items-center gap-2 bg-[#0a0a0f]/80 px-2 py-1 rounded text-xs text-slate-400">
           <Loader2 className="h-3 w-3 animate-spin" />
           <span>更新中...</span>
-        </div>
-      )}
-      
-      {/* 流式渲染进度提示 */}
-      {isStreaming && svgContent && (
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-violet-500/20 px-3 py-1 rounded-full text-xs text-violet-300">
-          <div className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-pulse" />
-          <span>实时生成中</span>
         </div>
       )}
       
@@ -478,7 +563,7 @@ export function MermaidRenderer({
         
         /* Mermaid SVG 样式优化 */
         .mermaid svg {
-          max-width: 100%;
+          max-width: none;
           height: auto;
         }
         
@@ -491,15 +576,6 @@ export function MermaidRenderer({
         /* 连接线悬停效果 */
         .mermaid .edgePath:hover {
           filter: brightness(1.2);
-        }
-        
-        /* 思维导图节点样式 */
-        .mermaid .mindmap-node {
-          transition: transform 0.2s ease;
-        }
-        
-        .mermaid .mindmap-node:hover {
-          transform: scale(1.02);
         }
       `}</style>
     </div>
