@@ -1,8 +1,49 @@
-# projects
+# AI 架构图生成器
 
-这是一个基于 [Next.js 16](https://nextjs.org) + [shadcn/ui](https://ui.shadcn.com) 的全栈应用项目，由扣子编程 CLI 创建。
+<p align="center">
+  <strong>智能生成专业架构图、流程图、时序图等技术图表</strong>
+</p>
 
-## 快速开始
+<p align="center">
+  输入文字描述，AI 自动生成 Mermaid 图表代码并提供实现建议
+</p>
+
+---
+
+## ✨ 功能特性
+
+- **🤖 AI 智能生成** - 输入自然语言描述，自动生成专业的技术图表
+- **📊 多种图表类型** - 支持流程图、架构图、AWS 云架构、时序图、类图、状态图、ER 图、思维导图等
+- **⚡ 实时渲染** - 流式输出，实时预览图表生成过程
+- **🎨 美观交互** - 深色主题、节点悬停效果、拖拽平移、滚轮缩放
+- **💡 实现建议** - 自动生成技术栈推荐、实现步骤、最佳实践等建议
+- **📥 多格式导出** - 支持 PNG、JPG、HTML、Markdown 格式导出
+
+## 🖼️ 支持的图表类型
+
+| 图表类型 | 说明 | 适用场景 |
+|---------|------|---------|
+| 流程图 | 业务流程、决策流程 | 业务分析、流程优化 |
+| 技术架构图 | 系统架构、微服务架构 | 系统设计、技术方案 |
+| AWS 云架构 | AWS 云服务架构 | 云原生应用设计 |
+| 时序图 | 交互流程、API 调用 | 接口设计、系统交互 |
+| 类图 | UML 类关系 | 面向对象设计 |
+| 状态图 | 状态流转 | 订单状态、工作流 |
+| ER 图 | 数据库实体关系 | 数据库设计 |
+| 思维导图 | 知识结构、脑图 | 知识整理、头脑风暴 |
+
+## 🚀 快速开始
+
+### 环境要求
+
+- Node.js 18+
+- pnpm 9+
+
+### 安装依赖
+
+```bash
+pnpm install
+```
 
 ### 启动开发服务器
 
@@ -10,354 +51,147 @@
 coze dev
 ```
 
-启动后，在浏览器中打开 [http://localhost:5000](http://localhost:5000) 查看应用。
-
-开发服务器支持热更新，修改代码后页面会自动刷新。
+访问 http://localhost:5000 查看应用。
 
 ### 构建生产版本
 
 ```bash
 coze build
-```
-
-### 启动生产服务器
-
-```bash
 coze start
 ```
 
-## 项目结构
+## 📖 使用指南
+
+### 1. 选择图表类型
+
+在左侧面板选择要生成的图表类型。
+
+### 2. 输入描述
+
+在文本框中输入您的需求描述，例如：
+
+```
+设计一个电商微服务架构，包含：
+- 用户服务
+- 商品服务
+- 订单服务
+- 支付服务
+使用 API 网关统一接入，消息队列异步通信
+```
+
+### 3. 生成图表
+
+点击"生成图表"按钮，AI 将自动生成图表代码并实时渲染。
+
+### 4. 查看建议
+
+生成完成后，底部面板会显示：
+- 架构概述
+- 技术栈推荐
+- 实现步骤
+- 替代方案
+- 最佳实践
+
+### 5. 导出图表
+
+点击右上角"导出"按钮，选择导出格式：
+- **PNG/JPG** - 高清图片，适合分享和演示
+- **HTML** - 包含图表和源代码，适合文档
+- **Markdown** - 纯文本格式，适合博客
+
+## 🎯 示例提示词
+
+### 电商微服务架构
+```
+设计一个完整的电商微服务架构，包含客户端层、接入层、服务层、数据层和外部服务。
+```
+
+### 高可用 AWS 架构
+```
+设计一个高可用的 Web 应用 AWS 架构，跨两个可用区部署。
+```
+
+### 订单支付时序图
+```
+绘制订单支付流程时序图，包含用户、客户端、订单服务、支付服务等参与者。
+```
+
+### 电商系统 ER 图
+```
+设计电商系统的数据库 ER 图，包含用户、商品、订单等实体。
+```
+
+## 🛠️ 技术栈
+
+- **框架**: Next.js 16 (App Router)
+- **UI 库**: React 19
+- **语言**: TypeScript 5
+- **图表引擎**: Mermaid.js 11
+- **UI 组件**: shadcn/ui
+- **样式**: Tailwind CSS 4
+- **图标**: Lucide React
+- **AI 集成**: coze-coding-dev-sdk
+
+## 📁 项目结构
 
 ```
 src/
-├── app/                      # Next.js App Router 目录
-│   ├── layout.tsx           # 根布局组件
-│   ├── page.tsx             # 首页
-│   ├── globals.css          # 全局样式（包含 shadcn 主题变量）
-│   └── [route]/             # 其他路由页面
-├── components/              # React 组件目录
-│   └── ui/                  # shadcn/ui 基础组件（优先使用）
-│       ├── button.tsx
-│       ├── card.tsx
-│       └── ...
-├── lib/                     # 工具函数库
-│   └── utils.ts            # cn() 等工具函数
-└── hooks/                   # 自定义 React Hooks（可选）
-
-server/
-├── index.ts                 # 自定义服务器入口
-├── tsconfig.json           # Server TypeScript 配置
-└── dist/                    # 编译输出目录（自动生成）
+├── app/
+│   ├── page.tsx              # 主页面
+│   ├── layout.tsx            # 根布局
+│   ├── globals.css           # 全局样式
+│   └── api/
+│       └── generate/
+│           └── route.ts      # AI 生成 API
+├── components/
+│   ├── ui/                   # shadcn/ui 基础组件
+│   ├── mermaid-renderer.tsx  # 图表渲染组件
+│   ├── export-button.tsx     # 导出功能组件
+│   └── recommendation-panel.tsx # 建议面板组件
+└── lib/
+    └── utils.ts              # 工具函数
 ```
 
-## 核心开发规范
+## 🔧 开发指南
 
-### 1. 组件开发
+### 添加新的图表类型
 
-**优先使用 shadcn/ui 基础组件**
+1. 在 `src/app/page.tsx` 的 `DIAGRAM_TYPES` 数组中添加新类型
+2. 更新 API 提示词模板
 
-本项目已预装完整的 shadcn/ui 组件库，位于 `src/components/ui/` 目录。开发时应优先使用这些组件作为基础：
+### 自定义主题
 
-```tsx
-// ✅ 推荐：使用 shadcn 基础组件
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+修改 `src/app/globals.css` 中的 CSS 变量：
 
-export default function MyComponent() {
-  return (
-    <Card>
-      <CardHeader>标题</CardHeader>
-      <CardContent>
-        <Input placeholder="输入内容" />
-        <Button>提交</Button>
-      </CardContent>
-    </Card>
-  );
+```css
+:root {
+  --primary: ...;
+  --secondary: ...;
+  /* ... */
 }
 ```
 
-**可用的 shadcn 组件清单**
+### 修改 AI 提示词
 
-- 表单：`button`, `input`, `textarea`, `select`, `checkbox`, `radio-group`, `switch`, `slider`
-- 布局：`card`, `separator`, `tabs`, `accordion`, `collapsible`, `scroll-area`
-- 反馈：`alert`, `alert-dialog`, `dialog`, `toast`, `sonner`, `progress`
-- 导航：`dropdown-menu`, `menubar`, `navigation-menu`, `context-menu`
-- 数据展示：`table`, `avatar`, `badge`, `hover-card`, `tooltip`, `popover`
-- 其他：`calendar`, `command`, `carousel`, `resizable`, `sidebar`
+编辑 `src/app/api/generate/route.ts` 中的系统提示词。
 
-详见 `src/components/ui/` 目录下的具体组件实现。
+## 📝 开发规范
 
-### 2. 路由开发
+- **包管理器**: 必须使用 pnpm
+- **组件优先**: 优先使用 shadcn/ui 组件
+- **类型安全**: 使用 TypeScript
+- **代码风格**: 遵循 ESLint 配置
 
-Next.js 使用文件系统路由，在 `src/app/` 目录下创建文件夹即可添加路由：
+## 🤝 贡献
 
-```bash
-# 创建新路由 /about
-src/app/about/page.tsx
+欢迎提交 Issue 和 Pull Request！
 
-# 创建动态路由 /posts/[id]
-src/app/posts/[id]/page.tsx
+## 📄 许可证
 
-# 创建路由组（不影响 URL）
-src/app/(marketing)/about/page.tsx
+MIT License
 
-# 创建 API 路由
-src/app/api/users/route.ts
-```
+---
 
-**页面组件示例**
-
-```tsx
-// src/app/about/page.tsx
-import { Button } from '@/components/ui/button';
-
-export const metadata = {
-  title: '关于我们',
-  description: '关于页面描述',
-};
-
-export default function AboutPage() {
-  return (
-    <div>
-      <h1>关于我们</h1>
-      <Button>了解更多</Button>
-    </div>
-  );
-}
-```
-
-**动态路由示例**
-
-```tsx
-// src/app/posts/[id]/page.tsx
-export default async function PostPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-
-  return <div>文章 ID: {id}</div>;
-}
-```
-
-**API 路由示例**
-
-```tsx
-// src/app/api/users/route.ts
-import { NextResponse } from 'next/server';
-
-export async function GET() {
-  return NextResponse.json({ users: [] });
-}
-
-export async function POST(request: Request) {
-  const body = await request.json();
-  return NextResponse.json({ success: true });
-}
-```
-
-### 3. 依赖管理
-
-**必须使用 pnpm 管理依赖**
-
-```bash
-# ✅ 安装依赖
-pnpm install
-
-# ✅ 添加新依赖
-pnpm add package-name
-
-# ✅ 添加开发依赖
-pnpm add -D package-name
-
-# ❌ 禁止使用 npm 或 yarn
-# npm install  # 错误！
-# yarn add     # 错误！
-```
-
-项目已配置 `preinstall` 脚本，使用其他包管理器会报错。
-
-### 4. 样式开发
-
-**使用 Tailwind CSS v4**
-
-本项目使用 Tailwind CSS v4 进行样式开发，并已配置 shadcn 主题变量。
-
-```tsx
-// 使用 Tailwind 类名
-<div className="flex items-center gap-4 p-4 rounded-lg bg-background">
-  <Button className="bg-primary text-primary-foreground">
-    主要按钮
-  </Button>
-</div>
-
-// 使用 cn() 工具函数合并类名
-import { cn } from '@/lib/utils';
-
-<div className={cn(
-  "base-class",
-  condition && "conditional-class",
-  className
-)}>
-  内容
-</div>
-```
-
-**主题变量**
-
-主题变量定义在 `src/app/globals.css` 中，支持亮色/暗色模式：
-
-- `--background`, `--foreground`
-- `--primary`, `--primary-foreground`
-- `--secondary`, `--secondary-foreground`
-- `--muted`, `--muted-foreground`
-- `--accent`, `--accent-foreground`
-- `--destructive`, `--destructive-foreground`
-- `--border`, `--input`, `--ring`
-
-### 5. 表单开发
-
-推荐使用 `react-hook-form` + `zod` 进行表单开发：
-
-```tsx
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-
-const formSchema = z.object({
-  username: z.string().min(2, '用户名至少 2 个字符'),
-  email: z.string().email('请输入有效的邮箱'),
-});
-
-export default function MyForm() {
-  const form = useForm({
-    resolver: zodResolver(formSchema),
-    defaultValues: { username: '', email: '' },
-  });
-
-  const onSubmit = (data: z.infer<typeof formSchema>) => {
-    console.log(data);
-  };
-
-  return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
-      <Input {...form.register('username')} />
-      <Input {...form.register('email')} />
-      <Button type="submit">提交</Button>
-    </form>
-  );
-}
-```
-
-### 6. 数据获取
-
-**服务端组件（推荐）**
-
-```tsx
-// src/app/posts/page.tsx
-async function getPosts() {
-  const res = await fetch('https://api.example.com/posts', {
-    cache: 'no-store', // 或 'force-cache'
-  });
-  return res.json();
-}
-
-export default async function PostsPage() {
-  const posts = await getPosts();
-
-  return (
-    <div>
-      {posts.map(post => (
-        <div key={post.id}>{post.title}</div>
-      ))}
-    </div>
-  );
-}
-```
-
-**客户端组件**
-
-```tsx
-'use client';
-
-import { useEffect, useState } from 'react';
-
-export default function ClientComponent() {
-  const [data, setData] = useState(null);
-
-  useEffect(() => {
-    fetch('/api/data')
-      .then(res => res.json())
-      .then(setData);
-  }, []);
-
-  return <div>{JSON.stringify(data)}</div>;
-}
-```
-
-## 常见开发场景
-
-### 添加新页面
-
-1. 在 `src/app/` 下创建文件夹和 `page.tsx`
-2. 使用 shadcn 组件构建 UI
-3. 根据需要添加 `layout.tsx` 和 `loading.tsx`
-
-### 创建业务组件
-
-1. 在 `src/components/` 下创建组件文件（非 UI 组件）
-2. 优先组合使用 `src/components/ui/` 中的基础组件
-3. 使用 TypeScript 定义 Props 类型
-
-### 添加全局状态
-
-推荐使用 React Context 或 Zustand：
-
-```tsx
-// src/lib/store.ts
-import { create } from 'zustand';
-
-interface Store {
-  count: number;
-  increment: () => void;
-}
-
-export const useStore = create<Store>((set) => ({
-  count: 0,
-  increment: () => set((state) => ({ count: state.count + 1 })),
-}));
-```
-
-### 集成数据库
-
-推荐使用 Prisma 或 Drizzle ORM，在 `src/lib/db.ts` 中配置。
-
-## 技术栈
-
-- **框架**: Next.js 16.1.1 (App Router)
-- **UI 组件**: shadcn/ui (基于 Radix UI)
-- **样式**: Tailwind CSS v4
-- **表单**: React Hook Form + Zod
-- **图标**: Lucide React
-- **字体**: Geist Sans & Geist Mono
-- **包管理器**: pnpm 9+
-- **TypeScript**: 5.x
-
-## 参考文档
-
-- [Next.js 官方文档](https://nextjs.org/docs)
-- [shadcn/ui 组件文档](https://ui.shadcn.com)
-- [Tailwind CSS 文档](https://tailwindcss.com/docs)
-- [React Hook Form](https://react-hook-form.com)
-
-## 重要提示
-
-1. **必须使用 pnpm** 作为包管理器
-2. **优先使用 shadcn/ui 组件** 而不是从零开发基础组件
-3. **遵循 Next.js App Router 规范**，正确区分服务端/客户端组件
-4. **使用 TypeScript** 进行类型安全开发
-5. **使用 `@/` 路径别名** 导入模块（已配置）
+<p align="center">
+  Made with ❤️ using Next.js & Mermaid.js
+</p>
