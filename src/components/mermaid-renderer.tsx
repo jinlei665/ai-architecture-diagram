@@ -1278,6 +1278,81 @@ export function MermaidRenderer({
           });
         });
         
+        // === 基于背景颜色检测的修复（处理没有特定 class 的节点）===
+        // 辅助函数：判断颜色是否是浅色
+        const isLightColor = (hexColor: string): boolean => {
+          // 解析十六进制颜色
+          const hex = hexColor.replace('#', '');
+          if (hex.length !== 6) return false;
+          
+          const r = parseInt(hex.substr(0, 2), 16);
+          const g = parseInt(hex.substr(2, 2), 16);
+          const b = parseInt(hex.substr(4, 2), 16);
+          
+          // 计算亮度 (相对亮度公式)
+          const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          
+          // 亮度 > 0.5 认为是浅色
+          return luminance > 0.5;
+        };
+        
+        // 检查节点的 rect 元素的 fill 属性，如果是浅色背景则修改文字颜色
+        const lightBgColors = [
+          '#e3f2fd', // client 浅蓝
+          '#fff3e0', // gateway 浅橙
+          '#e8f5e9', // service 浅绿
+          '#f3e5f5', // database 浅紫
+          '#fff8e1', // cache 浅黄
+          '#eceff1', // external 浅灰
+          '#fce4ec', // queue 浅粉
+          '#e1f5fe', // 浅蓝变体
+          '#f1f8e9', // 浅绿变体
+          '#fffde7', // 浅黄变体
+          '#fce4ec', // 浅粉变体
+          '#f3e5f5', // 浅紫变体
+        ];
+        
+        // 匹配节点组：包含 rect 元素（背景）和 foreignObject（文字）
+        // 结构: <g class="node default" ...> <rect fill="#xxx" .../> ... <foreignObject> ... </foreignObject> ... </g>
+        const nodeGroupPattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>\s*<\/g>/gi;
+        
+        processedSvg = processedSvg.replace(nodeGroupPattern, (match: string) => {
+          // 检查是否包含浅色背景的 rect
+          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
+          if (rectFillMatch) {
+            const fillColor = rectFillMatch[1].toLowerCase();
+            // 检查是否是浅色背景（颜色值较亮）
+            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
+              // 或者通过亮度判断：浅色背景通常是高亮度颜色
+              (fillColor.startsWith('#') && isLightColor(fillColor));
+            
+            if (isLightBg) {
+              // 修改 foreignObject 内 HTML 元素的 style 属性
+              let fixedMatch = match.replace(
+                /style="([^"]*)"/gi,
+                (_styleMatch: string, styleContent: string) => {
+                  if (/color:/i.test(styleContent)) {
+                    return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
+                  }
+                  return `style="${styleContent} color: #1e293b;"`;
+                }
+              );
+              // 修改 text 元素的 fill 属性
+              fixedMatch = fixedMatch.replace(
+                /<text([^>]*)>/gi,
+                (_textMatch: string, attrs: string) => {
+                  if (/fill=/i.test(attrs)) {
+                    return `<text${attrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
+                  }
+                  return `<text${attrs} fill="#1e293b">`;
+                }
+              );
+              return fixedMatch;
+            }
+          }
+          return match;
+        });
+        
         console.log("Flowchart/graph node text color fixes applied");
       }
       
