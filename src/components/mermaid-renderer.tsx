@@ -138,8 +138,29 @@ function isCodeComplete(code: string): boolean {
   
   // 检查是否有未闭合的大括号 {} - 用于菱形节点 {...} 或 ER 图实体定义
   // 注意：ER 图使用 {} 定义实体属性，所以需要检查是否成对
-  const openBraces = (trimmed.match(/\{/g) || []).length;
-  const closeBraces = (trimmed.match(/\}/g) || []).length;
+  // 但是 ER 图的关系语法中也包含 { 和 }，如 ||--o{ 或 }o--||
+  // 需要排除这些关系操作符中的大括号
+  
+  // 检测是否是 ER 图
+  const isERDiagram = /\berdiagram\b/i.test(trimmed);
+  
+  // 计算 { 和 } 的数量
+  let openBraces = (trimmed.match(/\{/g) || []).length;
+  let closeBraces = (trimmed.match(/\}/g) || []).length;
+  
+  if (isERDiagram) {
+    // ER 图：排除关系操作符中的大括号
+    // 关系操作符格式: ||--o{, ||--|{, }o--||, }|--||, }o--o{, etc.
+    // 匹配模式: 在 -- 或 .. 附近的 { 或 }
+    const relationshipOpenBraces = (trimmed.match(/(?:\|--|\|\.\.|\|\.\.|--|--)o?\{/g) || []).length;
+    const relationshipCloseBraces = (trimmed.match(/\}(?:o\|--|\|\.\.|\.\.|--|--)/g) || []).length;
+    
+    openBraces -= relationshipOpenBraces;
+    closeBraces -= relationshipCloseBraces;
+    
+    console.log(`ER diagram: adjusted braces {=${openBraces}, }=${closeBraces} (excluded relationship operators)`);
+  }
+  
   if (openBraces !== closeBraces) {
     console.log(`Unbalanced braces: {=${openBraces}, }=${closeBraces}, likely incomplete`);
     return false;
