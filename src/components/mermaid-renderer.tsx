@@ -144,26 +144,20 @@ function isCodeComplete(code: string): boolean {
   // 检测是否是 ER 图
   const isERDiagram = /\berdiagram\b/i.test(trimmed);
   
-  // 计算 { 和 } 的数量
-  let openBraces = (trimmed.match(/\{/g) || []).length;
-  let closeBraces = (trimmed.match(/\}/g) || []).length;
-  
-  if (isERDiagram) {
-    // ER 图：排除关系操作符中的大括号
-    // 关系操作符格式: ||--o{, ||--|{, }o--||, }|--||, }o--o{, etc.
-    // 匹配模式: 在 -- 或 .. 附近的 { 或 }
-    const relationshipOpenBraces = (trimmed.match(/(?:\|--|\|\.\.|\|\.\.|--|--)o?\{/g) || []).length;
-    const relationshipCloseBraces = (trimmed.match(/\}(?:o\|--|\|\.\.|\.\.|--|--)/g) || []).length;
-    
-    openBraces -= relationshipOpenBraces;
-    closeBraces -= relationshipCloseBraces;
-    
-    console.log(`ER diagram: adjusted braces {=${openBraces}, }=${closeBraces} (excluded relationship operators)`);
-  }
-  
-  if (openBraces !== closeBraces) {
-    console.log(`Unbalanced braces: {=${openBraces}, }=${closeBraces}, likely incomplete`);
-    return false;
+  // 对于 ER 图，跳过大括号检查
+  // 原因：ER 图的关系语法包含 { 和 }，且格式复杂（如 }o--o{）
+  // 实体定义块的大括号不匹配会导致 Mermaid 渲染错误，前端会显示错误信息
+  // 所以这里可以安全地跳过检查
+  if (!isERDiagram) {
+    // 非 ER 图：检查是否有未闭合的大括号 {}
+    const openBraces = (trimmed.match(/\{/g) || []).length;
+    const closeBraces = (trimmed.match(/\}/g) || []).length;
+    if (openBraces !== closeBraces) {
+      console.log(`Unbalanced braces: {=${openBraces}, }=${closeBraces}, likely incomplete`);
+      return false;
+    }
+  } else {
+    console.log("ER diagram: skipping brace balance check due to relationship syntax");
   }
   
   // 检查是否有未闭合的引号
