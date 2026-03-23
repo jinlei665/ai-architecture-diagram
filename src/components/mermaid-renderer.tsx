@@ -1165,10 +1165,6 @@ export function MermaidRenderer({
         // database=#f3e5f5(浅紫), cache=#fff8e1(浅黄), external=#eceff1(浅灰), queue=#fce4ec(浅粉)
         const lightBgClasses = ['client', 'gateway', 'service', 'database', 'cache', 'external', 'queue'];
         
-        // 找到所有节点组
-        // 节点结构: <g class="node default client" ...>
-        const nodePattern = /<g[^>]*class="([^"]*node[^"]*)"[^>]*>([\s\S]*?)<\/g>\s*<\/g>/gi;
-        
         // 因为正则匹配嵌套 g 标签比较复杂，我们使用另一种策略：
         // 直接在 SVG 中查找每个 foreignObject，然后向上找到其父节点组的 class
         
@@ -1312,21 +1308,59 @@ export function MermaidRenderer({
           '#f3e5f5', // 浅紫变体
         ];
         
-        // 匹配节点组：包含 rect 元素（背景）和 foreignObject（文字）
-        // 结构: <g class="node default" ...> <rect fill="#xxx" .../> ... <foreignObject> ... </foreignObject> ... </g>
-        const nodeGroupPattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>\s*<\/g>/gi;
+        // 方法1：匹配节点组 - 更宽松的匹配，处理不同嵌套层级
+        // 直接查找所有 <g class="...node..."> 开始到对应 </g> 的内容
+        // 使用更简单的方法：找到所有 rect，检查背景色，然后修改整个 SVG
         
-        processedSvg = processedSvg.replace(nodeGroupPattern, (match: string) => {
-          // 检查是否包含浅色背景的 rect
-          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
-          if (rectFillMatch) {
-            const fillColor = rectFillMatch[1].toLowerCase();
-            // 检查是否是浅色背景（颜色值较亮）
+        // 方法2：直接遍历所有 rect 元素，检查背景色，然后替换
+        // 这是最可靠的方法
+        const rectPattern = /<rect([^>]*)>/gi;
+        const rectsToFix: { fullMatch: string; attrs: string }[] = [];
+        
+        // 找出所有浅色背景的 rect
+        let rectMatch;
+        while ((rectMatch = rectPattern.exec(processedSvg)) !== null) {
+          const attrs = rectMatch[1];
+          const fillMatch = attrs.match(/fill="([^"]*)"/i);
+          if (fillMatch) {
+            const fillColor = fillMatch[1].toLowerCase();
             const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
-              // 或者通过亮度判断：浅色背景通常是高亮度颜色
               (fillColor.startsWith('#') && isLightColor(fillColor));
             
             if (isLightBg) {
+              rectsToFix.push({ fullMatch: rectMatch[0], attrs: attrs });
+            }
+          }
+        }
+        
+        console.log(`Found ${rectsToFix.length} light-background rects to fix`);
+        
+        // 对于每个浅色背景 rect，找到包含它的节点组并修改文字颜色
+        rectsToFix.forEach(({ fullMatch, attrs }) => {
+          // 找到这个 rect 所属的节点组
+          // 通过 rect 的 id 或位置来确定
+          const rectIdMatch = attrs.match(/id="([^"]*)"/i);
+          if (rectIdMatch) {
+            const rectId = rectIdMatch[1];
+            console.log(`Processing rect with id: ${rectId}`);
+          }
+        });
+        
+        // 更直接的方法：直接替换所有浅色背景 rect 所属节点组的文字颜色
+        // 使用 DOM 解析的方式（通过正则模拟）
+        // 找到包含浅色背景 rect 的最小 g 节点组
+        const nodePattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>\s*(?:<\/g>)?/gi;
+        
+        processedSvg = processedSvg.replace(nodePattern, (match: string) => {
+          // 检查这个节点组是否包含浅色背景的 rect
+          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
+          if (rectFillMatch) {
+            const fillColor = rectFillMatch[1].toLowerCase();
+            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
+              (fillColor.startsWith('#') && isLightColor(fillColor));
+            
+            if (isLightBg) {
+              console.log(`Fixing light-background node with fill: ${fillColor}`);
               // 修改 foreignObject 内 HTML 元素的 style 属性
               let fixedMatch = match.replace(
                 /style="([^"]*)"/gi,
@@ -1340,11 +1374,49 @@ export function MermaidRenderer({
               // 修改 text 元素的 fill 属性
               fixedMatch = fixedMatch.replace(
                 /<text([^>]*)>/gi,
-                (_textMatch: string, attrs: string) => {
-                  if (/fill=/i.test(attrs)) {
-                    return `<text${attrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
+                (_textMatch: string, textAttrs: string) => {
+                  if (/fill=/i.test(textAttrs)) {
+                    return `<text${textAttrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
                   }
-                  return `<text${attrs} fill="#1e293b">`;
+                  return `<text${textAttrs} fill="#1e293b">`;
+                }
+              );
+              return fixedMatch;
+            }
+          }
+          return match;
+        });
+        
+        // 方法3：处理没有 class="node" 但有浅色背景的 g 元素
+        // 匹配带有 id="flowchart-xxx" 的 g 元素
+        const flowchartNodePattern = /<g[^>]*id="flowchart-[^"]*"[^>]*>([\s\S]*?)<\/g>/gi;
+        
+        processedSvg = processedSvg.replace(flowchartNodePattern, (match: string) => {
+          // 检查是否包含浅色背景的 rect
+          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
+          if (rectFillMatch) {
+            const fillColor = rectFillMatch[1].toLowerCase();
+            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
+              (fillColor.startsWith('#') && isLightColor(fillColor));
+            
+            if (isLightBg) {
+              console.log(`Fixing flowchart node with id and fill: ${fillColor}`);
+              let fixedMatch = match.replace(
+                /style="([^"]*)"/gi,
+                (_styleMatch: string, styleContent: string) => {
+                  if (/color:/i.test(styleContent)) {
+                    return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
+                  }
+                  return `style="${styleContent} color: #1e293b;"`;
+                }
+              );
+              fixedMatch = fixedMatch.replace(
+                /<text([^>]*)>/gi,
+                (_textMatch: string, textAttrs: string) => {
+                  if (/fill=/i.test(textAttrs)) {
+                    return `<text${textAttrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
+                  }
+                  return `<text${textAttrs} fill="#1e293b">`;
                 }
               );
               return fixedMatch;
