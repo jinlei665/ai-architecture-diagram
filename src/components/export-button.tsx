@@ -258,12 +258,63 @@ export function ExportButton({
           }
         });
         
-        // === 移除可能导致安全问题的元素 ===
-        // 移除所有 img 元素（可能引用外部资源）
-        clonedSvg.querySelectorAll('img').forEach(img => img.remove());
+        // === 关键：展开所有 use 元素（这是导致 file:// 安全错误的根本原因）===
+        // use 元素通过 xlink:href 引用 defs 中的定义，即使是同一个文件内的引用
+        // 在 file:// 协议下也会被浏览器视为跨域问题
+        const useElements = clonedSvg.querySelectorAll('use');
+        console.log(`Found ${useElements.length} use elements to expand`);
         
-        // 移除所有 use 元素（可能引用外部资源）
-        clonedSvg.querySelectorAll('use').forEach(use => use.remove());
+        useElements.forEach(use => {
+          const href = use.getAttribute('href') || use.getAttribute('xlink:href');
+          if (href && href.startsWith('#')) {
+            // 找到引用的元素
+            const targetId = href.substring(1);
+            const targetElement = clonedSvg.querySelector(`#${targetId}`) || 
+                                  clonedSvg.querySelector(`[id="${targetId}"]`);
+            
+            if (targetElement) {
+              // 克隆目标元素
+              const clone = targetElement.cloneNode(true) as Element;
+              
+              // 复制 use 元素的属性到克隆元素
+              const x = use.getAttribute('x') || '0';
+              const y = use.getAttribute('y') || '0';
+              const width = use.getAttribute('width');
+              const height = use.getAttribute('height');
+              const transform = use.getAttribute('transform');
+              
+              // 创建一个 group 来包装克隆的元素并应用变换
+              const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+              g.innerHTML = clone.innerHTML;
+              
+              // 复制属性
+              Array.from(clone.attributes).forEach(attr => {
+                if (attr.name !== 'id') {
+                  g.setAttribute(attr.name, attr.value);
+                }
+              });
+              
+              // 应用位置变换
+              if (x !== '0' || y !== '0') {
+                const existingTransform = g.getAttribute('transform') || '';
+                g.setAttribute('transform', `translate(${x}, ${y}) ${existingTransform}`);
+              }
+              
+              // 替换 use 元素
+              use.parentNode?.replaceChild(g, use);
+            } else {
+              // 找不到目标元素，直接移除 use
+              use.remove();
+            }
+          } else {
+            // 无效的引用，移除 use
+            use.remove();
+          }
+        });
+        
+        // === 移除 defs 元素（定义已经展开，不再需要）===
+        // defs 元素可能包含外部引用，移除它们
+        clonedSvg.querySelectorAll('defs').forEach(defs => defs.remove());
         
         // 移除所有 image 元素（可能引用外部资源）
         clonedSvg.querySelectorAll('image').forEach(image => image.remove());
@@ -325,14 +376,42 @@ export function ExportButton({
         // 序列化 SVG
         let svgString = new XMLSerializer().serializeToString(clonedSvg);
         
-        // === 最后清理：正则表达式移除所有可能的外部引用 ===
-        // 移除所有 xlink:href（包括命名空间前缀）
+        // === 最终清理：移除所有可能导致 file:// 安全问题的内容 ===
+        // 1. 移除所有 xlink:href 属性
         svgString = svgString.replace(/\s*xlink:href="[^"]*"/gi, '');
-        svgString = svgString.replace(/\s*xmlns:xlink="[^"]*"/gi, '');
+        svgString = svgString.replace(/\s*xlink:href='[^']*'/gi, '');
         
-        // 检查是否还有 foreignObject（用于调试）
+        // 2. 移除 xmlns:xlink 命名空间声明
+        svgString = svgString.replace(/\s*xmlns:xlink="[^"]*"/gi, '');
+        svgString = svgString.replace(/\s*xmlns:xlink='[^']*'/gi, '');
+        
+        // 3. 移除所有 href 属性（非 a 元素）
+        svgString = svgString.replace(/\s*href="[^"]*"/gi, (match) => {
+          // 保留空 href 或锚点 href
+          if (match.includes('""') || match.includes('#')) return '';
+          return match;
+        });
+        
+        // 4. 移除任何剩余的 use 元素（可能引用内部定义）
+        svgString = svgString.replace(/<use[^>]*>[\s\S]*?<\/use>/gi, '');
+        svgString = svgString.replace(/<use[^>]*\/>/gi, '');
+        
+        // 5. 移除 defs 元素（包含渐变、图案等定义，可能被引用）
+        svgString = svgString.replace(/<defs[^>]*>[\s\S]*?<\/defs>/gi, '');
+        
+        // 6. 移除所有带有 xlink 前缀的属性
+        svgString = svgString.replace(/\s*xlink:[a-z]+="[^"]*"/gi, '');
+        svgString = svgString.replace(/\s*xlink:[a-z]+='[^']*'/gi, '');
+        
+        // 7. 清理 style 中的 url() 引用
+        svgString = svgString.replace(/url\(['"]?(?!data:)[^'")\s]+['"]?\)/gi, 'none');
+        
+        // 检查清理结果
         const foCount = (svgString.match(/<foreignObject/gi) || []).length;
-        console.log(`SVG export: ${foCount} foreignObject elements remaining`);
+        const useCount = (svgString.match(/<use/gi) || []).length;
+        const defsCount = (svgString.match(/<defs/gi) || []).length;
+        const xlinkCount = (svgString.match(/xlink:/gi) || []).length;
+        console.log(`SVG export check - foreignObject: ${foCount}, use: ${useCount}, defs: ${defsCount}, xlink: ${xlinkCount}`);
         
         // 创建 Blob 并下载
         const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
