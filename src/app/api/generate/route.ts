@@ -424,53 +424,39 @@ classDiagram
   Category "1" o-- "*" Category : has children
 `;
 
-// ER图专用提示词 - 修复语法问题
-const ER_PROMPT = `你是一位资深数据库设计师，精通使用 Mermaid 绘制专业的ER图。
+// ER图专用提示词 - 极简版本，避免输出截断
+const ER_PROMPT = `你是数据库设计师。根据用户需求生成简洁的 Mermaid ER 图。
 
-${SYNTAX_RULES}
+【ER图语法】
+- 实体定义: ENTITY { field_type constraint }
+- 关系: A ||--o{ B : 关系名
+- 约束: PK(主键), FK(外键), UK(唯一)
+- 类型: string, int, decimal, datetime, boolean
 
-【ER图语法规则 - 特别重要】
+【严格要求 - 必须遵守】
+1. 最多3个实体，每个实体最多4个字段
+2. 只输出代码，不要任何解释
+3. 代码必须完整闭合，检查每个 { 都有对应的 }
+4. 不要输出过长的代码
 
-1. 实体定义格式：
-   ENTITY_NAME {
-     field_type PK
-     field_type FK
-     field_type UK
-   }
-
-2. 字段约束规则（每个字段只能有一个约束）：
-   正确：string id PK
-   正确：string user_id FK
-   正确：string email UK
-   错误：string id PK FK（一个字段不能有两个约束）
-
-3. 关系符号：
-   ||--|| 一对一
-   ||--|{ 一对多
-   }|--|{ 多对多
-   ||--o{ 一对零或多
-
-4. 常用字段类型：string, int, decimal, datetime, boolean, text
-
-【重要限制】
-- 最多生成 4-5 个实体
-- 每个实体最多 6-8 个字段
-- 不要输出过多内容，保持简洁
-
-【示例】
+【正确示例 - 3个实体】
 erDiagram
-  USER ||--o{ ORDER : places
+  USER ||--o{ ORDER : 下单
+  ORDER ||--|{ ITEM : 包含
   USER {
     string id PK
-    string username UK
-    string email UK
+    string name
   }
   ORDER {
     string id PK
     string user_id FK
-    decimal total_amount
   }
-`;
+  ITEM {
+    string id PK
+    int quantity
+  }
+
+现在根据用户需求生成ER图，严格控制在3个实体以内，每个实体4个字段以内。只输出代码。`;
 
 // 状态图专用提示词
 const STATE_PROMPT = `你是一位资深系统分析师，精通使用 Mermaid 绘制专业的状态图。
