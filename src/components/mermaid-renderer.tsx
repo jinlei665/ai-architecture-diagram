@@ -1107,71 +1107,67 @@ export function MermaidRenderer({
       // 打印 SVG 开头部分
       console.log("SVG start (500 chars):", processedSvg.substring(0, 500));
       
-      // 修复暗色主题下的文本颜色
-      processedSvg = processedSvg.replace(/fill="#1e293b"/g, 'fill="#e2e8f0"');
-      processedSvg = processedSvg.replace(/fill="#0f172a"/g, 'fill="#e2e8f0"');
-      
       // === ER 图专用样式修复 ===
-      // Mermaid ER 图可能使用白色背景，导致暗色主题下看不清
+      // Mermaid ER 图使用内联 fill 属性，CSS 无法覆盖
+      // 必须直接替换属性值
       if (cleanCode.toLowerCase().includes('erdiagram')) {
-        console.log("Applying ER diagram specific styles...");
+        console.log("Applying ER diagram aggressive color fixes...");
         
-        // 方法1：注入 CSS 样式（最可靠）
-        // 使用极高优先级选择器，确保覆盖所有 Mermaid 默认样式
+        // 1. 所有 rect 背景：统一为深色
+        // 替换所有 rect 的 fill 属性（实体框、属性框等）
+        processedSvg = processedSvg.replace(/<rect([^>]*)fill="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<rect${before}fill="#1e293b"${after}>`;
+        });
+        
+        // 2. 属性框背景（交替行）：统一为稍浅的深色
+        // Mermaid ER 图的属性框可能有 class="attributeBoxEven" 或 "attributeBoxOdd"
+        processedSvg = processedSvg.replace(/<rect([^>]*)class="[^"]*attributeBox[^"]*"([^>]*)>/gi, (match, before, after) => {
+          // 替换 fill 为深灰色
+          return match.replace(/fill="[^"]*"/gi, 'fill="#334155"');
+        });
+        
+        // 3. 所有文字：强制浅色
+        processedSvg = processedSvg.replace(/<text([^>]*)fill="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<text${before}fill="#e2e8f0"${after}>`;
+        });
+        // 也处理没有 fill 属性的 text
+        processedSvg = processedSvg.replace(/<text((?![^>]*fill=)[^>]*)>/gi, '<text$1 fill="#e2e8f0">');
+        
+        // 4. 所有 rect 边框：紫色
+        processedSvg = processedSvg.replace(/<rect([^>]*)stroke="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<rect${before}stroke="#8b5cf6"${after}>`;
+        });
+        // 没有 stroke 的 rect 添加 stroke
+        processedSvg = processedSvg.replace(/<rect((?![^>]*stroke=)[^>]*)>/gi, '<rect$1 stroke="#8b5cf6">');
+        
+        // 5. 连接线 path：紫色边框，无填充
+        processedSvg = processedSvg.replace(/<path([^>]*)stroke="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<path${before}stroke="#8b5cf6"${after}>`;
+        });
+        processedSvg = processedSvg.replace(/<path([^>]*)fill="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          // 保持路径填充为 none，避免填充问题
+          if (match.includes('fill="none"')) return match;
+          return `<path${before}fill="none"${after}>`;
+        });
+        
+        // 6. 圆点（关系端点）
+        processedSvg = processedSvg.replace(/<circle([^>]*)fill="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<circle${before}fill="#1e293b"${after}>`;
+        });
+        processedSvg = processedSvg.replace(/<circle([^>]*)stroke="[^"]*"([^>]*)>/gi, (match, before, after) => {
+          return `<circle${before}stroke="#8b5cf6"${after}>`;
+        });
+        
+        // 7. 注入 CSS 作为兜底（针对动态样式）
         const erStyles = `<style>
-          /* 强制覆盖所有 ER 图元素样式 */
-          svg rect, svg .er rect, svg .er * rect { 
-            fill: #1e293b !important; 
-            stroke: #8b5cf6 !important; 
-          }
-          /* 交替行背景 - 统一用深色 */
-          svg .er.attributeBoxEven, svg .er.attributeBoxOdd,
-          svg rect.attributeBoxEven, svg rect.attributeBoxOdd,
-          svg .er * .attributeBoxEven, svg .er * .attributeBoxOdd {
-            fill: #334155 !important;
-          }
-          /* 所有文字强制浅色 */
-          svg text, svg .er text, svg .er * text, 
-          svg .entityLabel, svg .attributeLabel, svg .relationshipLabel {
-            fill: #e2e8f0 !important;
-            color: #e2e8f0 !important;
-          }
-          /* 连接线和圆点 */
-          svg path, svg .er path { stroke: #8b5cf6 !important; }
-          svg circle, svg .er circle { stroke: #8b5cf6 !important; fill: #1e293b !important; }
+          rect { fill: #1e293b !important; stroke: #8b5cf6 !important; stroke-width: 2px !important; }
+          text { fill: #e2e8f0 !important; }
+          path { stroke: #8b5cf6 !important; fill: none !important; }
+          circle { fill: #1e293b !important; stroke: #8b5cf6 !important; }
         </style>`;
-        
-        // 在 <svg> 标签后插入样式
         processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + erStyles);
         
-        // 方法2：直接替换属性值（兼容性）
-        // 修复实体框的背景色：白色 -> 深色
-        processedSvg = processedSvg.replace(/fill="white"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#ffffff"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#fff"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#FFF"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#FFFFFF"/gi, 'fill="#1e293b"');
-        
-        // 修复浅色背景（如 #f5f5f5, #fafafa 等）
-        processedSvg = processedSvg.replace(/fill="#f[0-9a-f]{5}"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#e[0-9a-f]{5}"/gi, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#d[0-9a-f]{5}"/gi, 'fill="#334155"');
-        processedSvg = processedSvg.replace(/fill="#c[0-9a-f]{5}"/gi, 'fill="#334155"');
-        
-        // 修复实体框边框：黑色 -> 紫色
-        processedSvg = processedSvg.replace(/stroke="black"/gi, 'stroke="#8b5cf6"');
-        processedSvg = processedSvg.replace(/stroke="#000"/gi, 'stroke="#8b5cf6"');
-        processedSvg = processedSvg.replace(/stroke="#000000"/gi, 'stroke="#8b5cf6"');
-        
-        // 修复文本颜色：黑色 -> 浅色
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="black"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000000"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
-        
-        // 修复深色文本（如 #333, #666 等）
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#[0-6][0-9a-f]{5}"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
-        
-        console.log("ER diagram styles applied");
+        console.log("ER diagram color fixes applied");
       }
       
       // 不要修改 viewBox！修改 viewBox 会破坏内部元素的定位
