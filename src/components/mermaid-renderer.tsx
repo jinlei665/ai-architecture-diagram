@@ -1438,6 +1438,16 @@ export function MermaidRenderer({
       if (cleanCode.toLowerCase().includes('mindmap')) {
         console.log("Applying mindmap style fixes...");
         
+        // 调试：打印 SVG 中的所有 path 和 line 元素
+        const allPaths = processedSvg.match(/<path[^>]*>/gi);
+        const allLines = processedSvg.match(/<line[^>]*>/gi);
+        console.log("=== Mindmap SVG Debug ===");
+        console.log(`Found ${allPaths?.length || 0} path elements`);
+        console.log(`Found ${allLines?.length || 0} line elements`);
+        if (allPaths && allPaths.length > 0) {
+          console.log("First 3 paths:", allPaths.slice(0, 3));
+        }
+        
         const mindmapStyles = `<style>
           /* 思维导图节点样式 - 深色背景 + 浅色文字 */
           .mindmap-node > rect, .mindmap-node > circle, .mindmap-node > ellipse {
@@ -1445,52 +1455,40 @@ export function MermaidRenderer({
             stroke: #1d4ed8 !important;
             stroke-width: 2px !important;
           }
-          .mindmap-node > text, .mindmap-node text {
+          .mindmap-node text {
             fill: #ffffff !important;
             font-weight: 500 !important;
           }
           
-          /* 不同层级的节点使用不同颜色 */
-          .mindmap-node.section-node > rect,
-          .mindmap-node.section-node > circle {
-            fill: #059669 !important;
-            stroke: #047857 !important;
-          }
-          .mindmap-node.leaf-node > rect,
-          .mindmap-node.leaf-node > circle {
-            fill: #7c3aed !important;
-            stroke: #6d28d9 !important;
-          }
-          
-          /* 连线样式 - 更明显的颜色 */
+          /* 连线样式 - 使用明亮的浅色，在深色背景上清晰可见 */
           .mindmap-link {
-            stroke: #94a3b8 !important;
-            stroke-width: 2px !important;
+            stroke: #60a5fa !important;
+            stroke-width: 3px !important;
             stroke-opacity: 1 !important;
           }
           
-          /* 分支连线 - 使用渐变色 */
-          path.mindmap-link {
-            stroke: #64748b !important;
-            stroke-width: 2.5px !important;
+          /* 所有 path 元素（连线） */
+          svg path {
+            stroke: #60a5fa !important;
+            stroke-width: 3px !important;
+          }
+          
+          /* 所有 line 元素（连线） */
+          svg line {
+            stroke: #60a5fa !important;
+            stroke-width: 3px !important;
           }
           
           /* 根节点样式 */
           .mindmap-node.root > rect,
-          .mindmap-node.root > circle,
-          .mindmap-node.root > ellipse {
+          .mindmap-node.root > circle {
             fill: #ea580c !important;
             stroke: #c2410c !important;
             stroke-width: 3px !important;
           }
-          .mindmap-node.root > text {
-            fill: #ffffff !important;
-            font-weight: 600 !important;
-            font-size: 16px !important;
-          }
           
-          /* 所有 text 元素确保浅色 */
-          text {
+          /* 所有 text 元素确保白色 */
+          svg text {
             fill: #ffffff !important;
           }
           
@@ -1504,54 +1502,95 @@ export function MermaidRenderer({
         // 在 SVG 开头注入样式
         processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + mindmapStyles);
         
-        // 直接修复 SVG 元素的颜色
-        // 修复节点背景色
+        // 激进修复：修改所有 path 元素的 stroke 颜色（连线）
         processedSvg = processedSvg.replace(
-          /<g class="mindmap-node[^"]*"[^>]*>/gi,
-          (match: string) => {
+          /<path([^>]*)>/gi,
+          (match: string, attrs: string) => {
+            // 跳过已经修复过的
+            if (attrs.includes('stroke="#60a5fa"')) {
+              return match;
+            }
+            // 替换或添加 stroke 属性
+            let fixedAttrs = attrs;
+            if (fixedAttrs.includes('stroke=')) {
+              fixedAttrs = fixedAttrs.replace(/stroke="[^"]*"/gi, 'stroke="#60a5fa"');
+            } else {
+              fixedAttrs = `stroke="#60a5fa" ${fixedAttrs}`;
+            }
+            // 确保连线粗细
+            if (fixedAttrs.includes('stroke-width=')) {
+              fixedAttrs = fixedAttrs.replace(/stroke-width="[^"]*"/gi, 'stroke-width="3"');
+            } else {
+              fixedAttrs = `${fixedAttrs} stroke-width="3"`;
+            }
+            return `<path${fixedAttrs}>`;
+          }
+        );
+        
+        // 激进修复：修改所有 line 元素的 stroke 颜色
+        processedSvg = processedSvg.replace(
+          /<line([^>]*)>/gi,
+          (match: string, attrs: string) => {
+            if (attrs.includes('stroke="#60a5fa"')) {
+              return match;
+            }
+            let fixedAttrs = attrs;
+            if (fixedAttrs.includes('stroke=')) {
+              fixedAttrs = fixedAttrs.replace(/stroke="[^"]*"/gi, 'stroke="#60a5fa"');
+            } else {
+              fixedAttrs = `stroke="#60a5fa" ${fixedAttrs}`;
+            }
+            if (fixedAttrs.includes('stroke-width=')) {
+              fixedAttrs = fixedAttrs.replace(/stroke-width="[^"]*"/gi, 'stroke-width="3"');
+            } else {
+              fixedAttrs = `${fixedAttrs} stroke-width="3"`;
+            }
+            return `<line${fixedAttrs}>`;
+          }
+        );
+        
+        // 修复所有 rect 元素的背景色（节点）
+        processedSvg = processedSvg.replace(
+          /<rect([^>]*)>/gi,
+          (match: string, attrs: string) => {
+            // 只处理有 fill 属性的 rect（节点背景）
+            if (!attrs.includes('fill=')) {
+              return match;
+            }
+            // 跳过已经修复过的
+            if (attrs.includes('fill="#2563eb"') || attrs.includes('fill="#ea580c"')) {
+              return match;
+            }
+            
+            // 检查原来的颜色是否是浅色（需要替换）
+            const fillMatch = attrs.match(/fill="([^"]*)"/);
+            if (fillMatch) {
+              const originalColor = fillMatch[1].toLowerCase();
+              // 如果是深色背景，保持原样；如果是浅色，替换为深色
+              if (originalColor === '#1e293b' || originalColor === '#0f172a' || originalColor === '#334155') {
+                // 替换为蓝色
+                let fixedAttrs = attrs.replace(/fill="[^"]*"/gi, 'fill="#2563eb"');
+                return `<rect${fixedAttrs}>`;
+              }
+            }
             return match;
           }
         );
         
-        // 修复连线颜色 - 确保连线可见
+        // 修复所有 text 元素的文字颜色
         processedSvg = processedSvg.replace(
-          /<path([^>]*)class="mindmap-link"([^>]*)>/gi,
-          (_match: string, before: string, after: string) => {
-            // 设置连线的 stroke 颜色
-            let fixed = before + after;
-            if (fixed.includes('stroke=')) {
-              fixed = fixed.replace(/stroke="[^"]*"/gi, 'stroke="#94a3b8"');
-            } else {
-              fixed = ` stroke="#94a3b8"${fixed}`;
+          /<text([^>]*)>/gi,
+          (match: string, attrs: string) => {
+            if (attrs.includes('fill="#ffffff"')) {
+              return match;
             }
-            // 确保连线粗细
-            if (fixed.includes('stroke-width=')) {
-              fixed = fixed.replace(/stroke-width="[^"]*"/gi, 'stroke-width="2.5"');
+            let fixedAttrs = attrs;
+            if (fixedAttrs.includes('fill=')) {
+              fixedAttrs = fixedAttrs.replace(/fill="[^"]*"/gi, 'fill="#ffffff"');
             } else {
-              fixed = `${fixed} stroke-width="2.5"`;
+              fixedAttrs = `fill="#ffffff" ${fixedAttrs}`;
             }
-            return `<path${fixed}>`;
-          }
-        );
-        
-        // 修复节点文字颜色
-        processedSvg = processedSvg.replace(
-          /<text([^>]*)fill="[^"]*"([^>]*)>/gi,
-          (_match: string, before: string, after: string) => {
-            return `<text${before}fill="#ffffff"${after}>`;
-          }
-        );
-        
-        // 修复节点背景
-        processedSvg = processedSvg.replace(
-          /<rect([^>]*)fill="[^"]*"([^>]*)>/gi,
-          (match: string, before: string, after: string) => {
-            // 检查是否是根节点（通常更大）
-            const widthMatch = match.match(/width="(\d+)"/);
-            const isRoot = widthMatch && parseInt(widthMatch[1]) > 100;
-            
-            const fillColor = isRoot ? '#ea580c' : '#2563eb';
-            return `<rect${before}fill="${fillColor}"${after}>`;
+            return `<text${fixedAttrs}>`;
           }
         );
         
