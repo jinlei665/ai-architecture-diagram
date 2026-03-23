@@ -133,6 +133,59 @@ export function ExportButton({
         clonedSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         clonedSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         
+        // === 关键：处理 foreignObject 元素 ===
+        // foreignObject 包含 HTML 内容，在本地文件中无法渲染
+        // 需要将其转换为纯 SVG text 元素
+        const foreignObjects = clonedSvg.querySelectorAll('foreignObject');
+        console.log(`Found ${foreignObjects.length} foreignObject elements to convert`);
+        
+        foreignObjects.forEach(fo => {
+          // 获取 foreignObject 的位置和尺寸
+          const x = parseFloat(fo.getAttribute('x') || '0');
+          const y = parseFloat(fo.getAttribute('y') || '0');
+          const foWidth = parseFloat(fo.getAttribute('width') || '100');
+          const foHeight = parseFloat(fo.getAttribute('height') || '30');
+          
+          // 获取文字内容
+          const textContent = fo.textContent || '';
+          
+          if (textContent.trim()) {
+            // 创建一个 group 来替代 foreignObject
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            
+            // 从 foreignObject 的样式获取文字样式
+            const foStyle = fo.getAttribute('style') || '';
+            
+            // 创建 text 元素
+            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.textContent = textContent;
+            
+            // 设置文字位置（居中）
+            text.setAttribute('x', String(x + foWidth / 2));
+            text.setAttribute('y', String(y + foHeight / 2 + 5)); // +5 用于垂直居中调整
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('dominant-baseline', 'middle');
+            
+            // 设置文字样式
+            text.setAttribute('fill', '#ffffff'); // 白色文字
+            text.setAttribute('font-size', '14');
+            text.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+            
+            // 将 style 属性复制过来
+            if (foStyle) {
+              text.setAttribute('style', foStyle);
+            }
+            
+            g.appendChild(text);
+            
+            // 替换 foreignObject
+            fo.parentNode?.replaceChild(g, fo);
+          } else {
+            // 如果没有内容，直接移除
+            fo.remove();
+          }
+        });
+        
         // 收集页面中的所有 style 元素内容
         const styleSheets = document.querySelectorAll('style');
         let allCss = '';
@@ -214,6 +267,31 @@ export function ExportButton({
           }
         });
         
+        // === 移除可能导致安全问题的元素 ===
+        // 移除所有 img 元素（可能引用外部资源）
+        clonedSvg.querySelectorAll('img').forEach(img => img.remove());
+        
+        // 移除所有 use 元素（可能引用外部资源）
+        clonedSvg.querySelectorAll('use').forEach(use => use.remove());
+        
+        // 移除所有 image 元素（可能引用外部资源）
+        clonedSvg.querySelectorAll('image').forEach(image => image.remove());
+        
+        // 移除所有 script 元素
+        clonedSvg.querySelectorAll('script').forEach(script => script.remove());
+        
+        // 移除所有 link 元素
+        clonedSvg.querySelectorAll('link').forEach(link => link.remove());
+        
+        // 移除所有 iframe 元素
+        clonedSvg.querySelectorAll('iframe').forEach(iframe => iframe.remove());
+        
+        // 移除所有 a 元素的 href 属性（保留文字）
+        clonedSvg.querySelectorAll('a').forEach(a => {
+          a.removeAttribute('href');
+          a.removeAttribute('xlink:href');
+        });
+        
         // 添加背景矩形
         const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         background.setAttribute("width", String(width));
@@ -225,6 +303,10 @@ export function ExportButton({
         
         // 序列化 SVG
         const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        
+        // 检查是否还有 foreignObject（用于调试）
+        const foCount = (svgString.match(/<foreignObject/gi) || []).length;
+        console.log(`SVG export: ${foCount} foreignObject elements remaining`);
         
         // 创建 Blob 并下载
         const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
