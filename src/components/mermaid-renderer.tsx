@@ -923,7 +923,8 @@ export function MermaidRenderer({
         primaryBorderColor: "#a78bfa",
         lineColor: "#64748b",
         secondaryColor: "#1e293b",
-        tertiaryColor: "#334155",
+        // tertiaryColor 用于关系标签背景，需要是深色但可见
+        tertiaryColor: "#1e293b",
         background: "#0a0a0f",
         mainBkg: "#1e293b",
         nodeBorder: "#8b5cf6",
@@ -934,6 +935,7 @@ export function MermaidRenderer({
         fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
         fontSize: "14px",
         nodeTextColor: "#e2e8f0",
+        textColor: "#e2e8f0",
         // ER 图专用变量
         erFillColor: "#1e293b",
         erStrokeColor: "#8b5cf6",
@@ -943,6 +945,12 @@ export function MermaidRenderer({
         erAttributeBoxColor: "#334155",
         erRelationshipLineColor: "#8b5cf6",
         erRelationshipLabelColor: "#e2e8f0",
+        // 关系标签颜色 - 关键配置
+        relationLabelColor: "#e2e8f0",
+        relationLabelBackground: "#1e293b",
+        relationColor: "#8b5cf6",
+        actorTextColor: "#e2e8f0",
+        labelBackground: "#1e293b",
       },
       flowchart: {
         useMaxWidth: false,
@@ -1132,6 +1140,84 @@ export function MermaidRenderer({
       if (cleanCode.toLowerCase().includes('erdiagram')) {
         console.log("Applying ER diagram aggressive color fixes...");
         
+        // 调试：打印完整的 SVG（前 2000 字符）
+        console.log("=== ER Diagram SVG (first 2000 chars) ===");
+        console.log(processedSvg.substring(0, 2000));
+        
+        // 调试：打印所有 text 元素
+        const allTextElements = processedSvg.match(/<text[^>]*>[\s\S]*?<\/text>/gi);
+        console.log("=== ER Diagram Text Elements ===");
+        if (allTextElements) {
+          allTextElements.forEach((t, i) => {
+            const content = t.replace(/<[^>]*>/g, '').trim();
+            const classMatch = t.match(/class="([^"]*)"/);
+            const fillMatch = t.match(/fill="([^"]*)"/);
+            const xMatch = t.match(/x="([^"]*)"/);
+            const yMatch = t.match(/y="([^"]*)"/);
+            console.log(`  Text ${i}: "${content}" class="${classMatch ? classMatch[1] : 'none'}" fill="${fillMatch ? fillMatch[1] : 'none'}" x="${xMatch ? xMatch[1] : 'none'}" y="${yMatch ? yMatch[1] : 'none'}"`);
+          });
+        }
+        
+        // 调试：检查 edgeLabel 相关元素（Mermaid 的边标签 class）
+        const edgeLabelMatch = processedSvg.match(/class="[^"]*edgeLabel[^"]*"/gi);
+        console.log("=== Elements with 'edgeLabel' class ===");
+        console.log(edgeLabelMatch ? edgeLabelMatch : "None found");
+        
+        // 调试：检查所有 g 元素及其 class
+        const allGElements = processedSvg.match(/<g[^>]*class="[^"]*"[^>]*>/gi);
+        console.log("=== All g elements with class ===");
+        if (allGElements) {
+          allGElements.slice(0, 20).forEach((g, i) => {
+            console.log(`  g ${i}: ${g}`);
+          });
+        }
+        
+        // 调试：检查是否有 label 相关元素
+        const labelMatch = processedSvg.match(/class="[^"]*label[^"]*"/gi);
+        console.log("=== Elements with 'label' in class ===");
+        console.log(labelMatch ? labelMatch.slice(0, 10) : "None found");
+        
+        // 调试：检查边标签内的具体内容
+        const edgeLabelContent = processedSvg.match(/<g[^>]*class="[^"]*edgeLabel[^"]*"[^>]*>[\s\S]*?<\/g>/gi);
+        console.log("=== Full edgeLabel g elements ===");
+        if (edgeLabelContent) {
+          edgeLabelContent.slice(0, 5).forEach((el, i) => {
+            console.log(`EdgeLabel ${i}:`, el.substring(0, 500));
+          });
+        } else {
+          console.log("No edgeLabel g elements found");
+        }
+        
+        // 调试：检查 relationshipLabelBox（ER 图专用）
+        const relationshipLabelBoxMatch = processedSvg.match(/class="[^"]*relationshipLabelBox[^"]*"/gi);
+        console.log("=== Elements with 'relationshipLabelBox' class ===");
+        console.log(relationshipLabelBoxMatch ? relationshipLabelBoxMatch : "None found");
+        
+        // 调试：检查所有 foreignObject 元素（HTML 标签）
+        const foreignObjectMatch = processedSvg.match(/<foreignObject[^>]*>[\s\S]*?<\/foreignObject>/gi);
+        console.log("=== foreignObject elements (HTML labels) ===");
+        console.log(foreignObjectMatch ? `Found ${foreignObjectMatch.length} foreignObject elements` : "None found");
+        if (foreignObjectMatch && foreignObjectMatch.length > 0) {
+          foreignObjectMatch.slice(0, 3).forEach((fo, i) => {
+            console.log(`ForeignObject ${i}:`, fo.substring(0, 500));
+          });
+        }
+        
+        // 调试：检查 relation 相关元素
+        const relationMatch = processedSvg.match(/class="[^"]*relation[^"]*"/gi);
+        console.log("=== Elements with 'relation' in class ===");
+        console.log(relationMatch ? relationMatch : "None found");
+        
+        // 调试：打印所有 class 属性
+        const allClasses = processedSvg.match(/class="[^"]*"/gi);
+        console.log("=== All unique class values ===");
+        if (allClasses) {
+          const uniqueClasses = [...new Set(allClasses)];
+          uniqueClasses.slice(0, 30).forEach((c, i) => {
+            console.log(`  ${i}: ${c}`);
+          });
+        }
+        
         // 1. 所有 rect 背景：统一为深色
         // 替换所有 rect 的 fill 属性（实体框、属性框等）
         processedSvg = processedSvg.replace(/<rect([^>]*)fill="[^"]*"([^>]*)>/gi, (match, before, after) => {
@@ -1178,11 +1264,22 @@ export function MermaidRenderer({
         });
         
         // 7. 注入 CSS 作为兜底（针对动态样式）
+        // 注意：不要覆盖 .relationshipLabel 和 .edgeLabel 类的样式
         const erStyles = `<style>
-          rect { fill: #1e293b !important; stroke: #8b5cf6 !important; stroke-width: 2px !important; }
+          .entity rect { fill: #1e293b !important; stroke: #8b5cf6 !important; stroke-width: 2px !important; }
+          .attribute rect { fill: #334155 !important; stroke: #8b5cf6 !important; }
           text { fill: #e2e8f0 !important; }
           path { stroke: #8b5cf6 !important; fill: none !important; }
           circle { fill: #1e293b !important; stroke: #8b5cf6 !important; }
+          .relationshipLabel { fill: #e2e8f0 !important; font-size: 14px !important; }
+          .relationshipLabelBox { fill: #1e293b !important; }
+          .edgeLabel { fill: #e2e8f0 !important; background-color: #1e293b !important; }
+          .edgeLabel .label { fill: #e2e8f0 !important; }
+          .edgeLabel .label rect { fill: #1e293b !important; stroke: #8b5cf6 !important; }
+          .edgeLabel .label text { fill: #e2e8f0 !important; }
+          .label { fill: #e2e8f0 !important; }
+          .label text { fill: #e2e8f0 !important; }
+          .labelBkg { background-color: #1e293b !important; }
         </style>`;
         processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + erStyles);
         

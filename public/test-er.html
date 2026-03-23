@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>ER Diagram Test</title>
+  <style>
+    body { 
+      background: #0a0a0f; 
+      color: #e2e8f0; 
+      padding: 20px; 
+      font-family: system-ui, sans-serif;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .test-case { margin: 30px 0; padding: 20px; background: #1e293b; border-radius: 8px; }
+    h2 { color: #8b5cf6; }
+    .mermaid { background: #0f172a; padding: 20px; border-radius: 8px; }
+    pre { background: #334155; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    code { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Mermaid ER 图关系标签测试</h1>
+    
+    <div class="test-case">
+      <h2>测试 1: 简单关系标签</h2>
+      <pre><code>erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE-ITEM : contains</code></pre>
+      <div class="mermaid">
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE-ITEM : contains
+      </div>
+    </div>
+    
+    <div class="test-case">
+      <h2>测试 2: 带属性的实体关系</h2>
+      <pre><code>erDiagram
+    USER {
+        int id PK
+        string name
+        string email
+    }
+    ORDER {
+        int id PK
+        int userId FK
+        string status
+    }
+    USER ||--o{ ORDER : creates</code></pre>
+      <div class="mermaid">
+erDiagram
+    USER {
+        int id PK
+        string name
+        string email
+    }
+    ORDER {
+        int id PK
+        int userId FK
+        string status
+    }
+    USER ||--o{ ORDER : creates
+      </div>
+    </div>
+    
+    <div class="test-case">
+      <h2>测试 3: 中文关系标签</h2>
+      <pre><code>erDiagram
+    用户 ||--o{ 订单 : 下单
+    订单 ||--|{ 订单项 : 包含</code></pre>
+      <div class="mermaid">
+erDiagram
+    用户 ||--o{ 订单 : 下单
+    订单 ||--|{ 订单项 : 包含
+      </div>
+    </div>
+    
+    <div id="log" class="test-case">
+      <h2>调试日志</h2>
+      <pre id="log-content"></pre>
+    </div>
+  </div>
+  
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.13.0/dist/mermaid.esm.min.mjs';
+    
+    // 配置 Mermaid
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      er: {
+        useMaxWidth: false,
+        minEntityWidth: 100,
+        minEntityHeight: 75,
+        entityPadding: 15,
+      },
+      themeVariables: {
+        primaryColor: '#1e293b',
+        primaryTextColor: '#e2e8f0',
+        primaryBorderColor: '#8b5cf6',
+        lineColor: '#8b5cf6',
+        secondaryColor: '#1e293b',
+        tertiaryColor: '#1e293b',
+        background: '#0f172a',
+        mainBkg: '#1e293b',
+        nodeBorder: '#8b5cf6',
+        edgeLabelBackground: '#1e293b',
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '14px',
+        textColor: '#e2e8f0',
+      },
+      logLevel: 'debug',
+    });
+    
+    // 拦截 console.log 捕获调试信息
+    const originalLog = console.log;
+    const logContent = document.getElementById('log-content');
+    console.log = function(...args) {
+      originalLog.apply(console, args);
+      const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : a).join(' ');
+      logContent.textContent += msg + '\n';
+    };
+    
+    // 渲染完成后检查 SVG
+    mermaid.run().then(() => {
+      console.log('=== Mermaid渲染完成 ===');
+      const svgs = document.querySelectorAll('.mermaid svg');
+      svgs.forEach((svg, i) => {
+        console.log(`SVG ${i+1}:`, svg.outerHTML.substring(0, 500));
+        
+        // 检查 edgeLabel 元素
+        const edgeLabels = svg.querySelectorAll('.edgeLabel');
+        console.log(`SVG ${i+1} - edgeLabel 元素数量:`, edgeLabels.length);
+        
+        // 检查 relationshipLabelBox 元素
+        const relLabels = svg.querySelectorAll('.relationshipLabelBox');
+        console.log(`SVG ${i+1} - relationshipLabelBox 元素数量:`, relLabels.length);
+        
+        // 检查所有 text 元素
+        const texts = svg.querySelectorAll('text');
+        console.log(`SVG ${i+1} - text 元素数量:`, texts.length);
+        texts.forEach((t, j) => {
+          if (t.textContent.trim()) {
+            console.log(`  Text ${j}:`, t.textContent.trim().substring(0, 50));
+          }
+        });
+      });
+    }).catch(err => {
+      console.error('Mermaid 渲染错误:', err);
+    });
+  </script>
+</body>
+</html>
