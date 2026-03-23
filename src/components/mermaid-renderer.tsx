@@ -718,6 +718,23 @@ function sanitizeMermaidCode(code: string): string {
     // 例如: "1 USER ||--o{ ORDER : places" -> "USER ||--o{ ORDER : places"
     cleanCode = cleanCode.replace(/^(\s*)\d+\s+(\w+\s+\|)/gm, '$1$2');
     
+    // 修复11: 移除字段定义行末尾的孤立数字
+    // 例如: "string name        decimal 1" -> "string name decimal"
+    // Mermaid 期望字段格式: type name [constraint]，数字会导致解析错误
+    cleanCode = cleanCode.replace(/^(\s*(?:string|int|decimal|datetime|boolean|text)\s+\w+\s*(?:PK|FK|UK)?)\s+\d+\s*$/gim, '$1');
+    
+    // 修复12: 移除字段类型和字段名之间的数字
+    // 例如: "string 1name" -> "string name"
+    cleanCode = cleanCode.replace(/\b(string|int|decimal|datetime|boolean|text)\s+\d+(\w)/gi, '$1 $2');
+    
+    // 修复13: 移除字段名后面、约束符号前面的数字
+    // 例如: "id 1 PK" -> "id PK"
+    cleanCode = cleanCode.replace(/\b(\w+)\s+\d+\s+(PK|FK|UK)\b/gi, '$1 $2');
+    
+    // 修复14: 清理多余空格后的数字
+    // 例如: "name        decimal 1" -> "name decimal"
+    cleanCode = cleanCode.replace(/(\w+)\s+\d+\s*$/gm, '$1');
+    
     console.log("ER diagram code fixes applied");
   }
   
@@ -1264,22 +1281,68 @@ export function MermaidRenderer({
         });
         
         // 7. 注入 CSS 作为兜底（针对动态样式）
-        // 注意：不要覆盖 .relationshipLabel 和 .edgeLabel 类的样式
+        // Mermaid ER 图的边标签使用 foreignObject + HTML，需要特殊处理
         const erStyles = `<style>
+          /* 实体框样式 */
           .entity rect { fill: #1e293b !important; stroke: #8b5cf6 !important; stroke-width: 2px !important; }
           .attribute rect { fill: #334155 !important; stroke: #8b5cf6 !important; }
+          
+          /* SVG 文本样式 */
           text { fill: #e2e8f0 !important; }
+          
+          /* 连接线样式 */
           path { stroke: #8b5cf6 !important; fill: none !important; }
           circle { fill: #1e293b !important; stroke: #8b5cf6 !important; }
+          
+          /* 关系标签样式 - SVG 元素 */
           .relationshipLabel { fill: #e2e8f0 !important; font-size: 14px !important; }
-          .relationshipLabelBox { fill: #1e293b !important; }
-          .edgeLabel { fill: #e2e8f0 !important; background-color: #1e293b !important; }
-          .edgeLabel .label { fill: #e2e8f0 !important; }
-          .edgeLabel .label rect { fill: #1e293b !important; stroke: #8b5cf6 !important; }
-          .edgeLabel .label text { fill: #e2e8f0 !important; }
+          .relationshipLabelBox { fill: #1e293b !important; opacity: 1 !important; }
+          
+          /* 边标签样式 - foreignObject 内的 HTML */
+          .edgeLabel { 
+            background-color: #1e293b !important; 
+          }
+          .edgeLabel rect { 
+            fill: #1e293b !important; 
+            stroke: #8b5cf6 !important;
+            opacity: 1 !important;
+          }
+          .edgeLabel text { 
+            fill: #e2e8f0 !important; 
+          }
+          
+          /* foreignObject 内部样式 - 这是关键！ */
+          .edgeLabel .label { 
+            background-color: #1e293b !important;
+            color: #e2e8f0 !important;
+          }
+          .edgeLabel .label rect { 
+            fill: #1e293b !important; 
+          }
+          .edgeLabel .label span,
+          .edgeLabel .label div,
+          .edgeLabel .label p {
+            color: #e2e8f0 !important;
+            background-color: #1e293b !important;
+          }
+          
+          /* 通用标签样式 */
           .label { fill: #e2e8f0 !important; }
           .label text { fill: #e2e8f0 !important; }
+          .label rect { fill: #1e293b !important; opacity: 1 !important; }
           .labelBkg { background-color: #1e293b !important; }
+          
+          /* 确保 foreignObject 可见 */
+          foreignObject { overflow: visible !important; }
+          foreignObject > div { 
+            overflow: visible !important; 
+            background-color: #1e293b !important;
+          }
+          foreignObject span,
+          foreignObject p {
+            color: #e2e8f0 !important;
+            background-color: #1e293b !important;
+          }
         </style>`;
         processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + erStyles);
         

@@ -221,10 +221,24 @@ body {
 
 /* 标签样式 */
 .mermaid-container .edgeLabel {
-  background-color: white;
+  background-color: transparent;
   padding: 3px 8px;
   border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* ER 图边标签样式 - foreignObject 内的 HTML */
+.mermaid-container .edgeLabel .label,
+.mermaid-container .edgeLabel rect,
+.mermaid-container foreignObject .label {
+  background-color: #1e293b !important;
+}
+
+.mermaid-container foreignObject,
+.mermaid-container foreignObject div,
+.mermaid-container foreignObject span,
+.mermaid-container foreignObject p {
+  overflow: visible !important;
+  color: #e2e8f0 !important;
 }
 
 /* 集群/子图样式 */
