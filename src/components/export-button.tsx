@@ -29,23 +29,40 @@ export function ExportButton({
 
     setExporting("png");
     try {
+      // 先检查 SVG 是否存在
+      const svgElement = containerRef.current.querySelector("svg");
+      if (!svgElement) {
+        throw new Error("SVG 元素未找到");
+      }
+
+      console.log("Starting PNG export, SVG dimensions:", svgElement.getBoundingClientRect());
+
       const dataUrl = await toPng(containerRef.current, {
         backgroundColor: "#0a0a0f", // 深色背景，与页面主题一致
         pixelRatio: 2,
         quality: 1,
         skipFonts: true, // 跳过字体处理，避免 CSS 安全问题
         fontEmbedCSS: "", // 禁用字体嵌入
+        cacheBust: true, // 缓存破坏
         filter: (node) => {
-          // 保留 STYLE 元素以保持 ER 图等图表的颜色修复
+          // 过滤掉可能导致问题的元素
           if (node.tagName === "LINK") return false;
+          if (node.tagName === "SCRIPT") return false;
+          if (node.tagName === "IFRAME") return false;
           return true;
         },
       });
 
+      if (!dataUrl || dataUrl === "data:,") {
+        throw new Error("生成的图片数据为空");
+      }
+
       downloadFile(dataUrl, `${filename}.png`);
+      console.log("PNG export successful");
     } catch (error) {
-      console.error("Export PNG failed:", error);
-      alert("导出 PNG 失败，请尝试 SVG 格式");
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error("Export PNG failed:", errorMessage, error);
+      alert(`导出 PNG 失败: ${errorMessage}\n请尝试 SVG 格式导出`);
     } finally {
       setExporting(null);
     }
@@ -56,23 +73,39 @@ export function ExportButton({
 
     setExporting("jpg");
     try {
+      const svgElement = containerRef.current.querySelector("svg");
+      if (!svgElement) {
+        throw new Error("SVG 元素未找到");
+      }
+
+      console.log("Starting JPG export, SVG dimensions:", svgElement.getBoundingClientRect());
+
       const dataUrl = await toJpeg(containerRef.current, {
         backgroundColor: "#0a0a0f", // 深色背景，与页面主题一致
         pixelRatio: 2,
         quality: 0.95,
         skipFonts: true, // 跳过字体处理
         fontEmbedCSS: "", // 禁用字体嵌入
+        cacheBust: true,
         filter: (node) => {
-          // 保留 STYLE 元素以保持 ER 图等图表的颜色修复
+          // 过滤掉可能导致问题的元素
           if (node.tagName === "LINK") return false;
+          if (node.tagName === "SCRIPT") return false;
+          if (node.tagName === "IFRAME") return false;
           return true;
         },
       });
 
+      if (!dataUrl || dataUrl === "data:,") {
+        throw new Error("生成的图片数据为空");
+      }
+
       downloadFile(dataUrl, `${filename}.jpg`);
+      console.log("JPG export successful");
     } catch (error) {
-      console.error("Export JPG failed:", error);
-      alert("导出 JPG 失败，请尝试 SVG 格式");
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error("Export JPG failed:", errorMessage, error);
+      alert(`导出 JPG 失败: ${errorMessage}\n请尝试 SVG 格式导出`);
     } finally {
       setExporting(null);
     }
