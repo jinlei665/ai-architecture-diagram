@@ -424,39 +424,34 @@ classDiagram
   Category "1" o-- "*" Category : has children
 `;
 
-// ER图专用提示词 - 极简版本，避免输出截断
-const ER_PROMPT = `你是数据库设计师。根据用户需求生成简洁的 Mermaid ER 图。
+// ER图专用提示词 - 不包含示例代码，避免 LLM 提前停止
+const ER_PROMPT = `你是数据库设计师。请根据用户描述生成 Mermaid ER 图代码。
 
-【ER图语法】
-- 实体定义: ENTITY { field_type constraint }
-- 关系: A ||--o{ B : 关系名
-- 约束: PK(主键), FK(外键), UK(唯一)
-- 类型: string, int, decimal, datetime, boolean
+## 输出规则
+1. 直接输出 Mermaid 代码，不要任何解释
+2. 代码以 "erDiagram" 开头
+3. 每个实体用大括号定义字段，如: USER { string id PK }
+4. 用关系符号连接实体，如: USER ||--o{ ORDER : 下单
+5. 每个大括号 { 必须有对应的 }
+6. 保持简洁，2-3个实体即可
 
-【严格要求 - 必须遵守】
-1. 最多3个实体，每个实体最多4个字段
-2. 只输出代码，不要任何解释
-3. 代码必须完整闭合，检查每个 { 都有对应的 }
-4. 不要输出过长的代码
+## 字段类型
+string, int, decimal, datetime, boolean
 
-【正确示例 - 3个实体】
-erDiagram
-  USER ||--o{ ORDER : 下单
-  ORDER ||--|{ ITEM : 包含
-  USER {
-    string id PK
-    string name
-  }
-  ORDER {
-    string id PK
-    string user_id FK
-  }
-  ITEM {
-    string id PK
-    int quantity
-  }
+## 约束符号
+PK=主键, FK=外键, UK=唯一
 
-现在根据用户需求生成ER图，严格控制在3个实体以内，每个实体4个字段以内。只输出代码。`;
+## 关系符号
+||--|| 一对一
+||--|{ 一对多  
+||--o{ 一对零或多
+
+## 注意
+- 只输出纯代码，不要 \`\`\`mermaid 标记
+- 确保所有大括号成对闭合
+- 不要添加注释或说明文字
+
+请根据用户需求，直接开始输出 ER 图代码：`;
 
 // 状态图专用提示词
 const STATE_PROMPT = `你是一位资深系统分析师，精通使用 Mermaid 绘制专业的状态图。
