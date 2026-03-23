@@ -147,13 +147,14 @@ function ParticleNetwork() {
     resize();
     window.addEventListener('resize', resize);
     
-    const particles = Array.from({ length: 60 }, () => ({
+    const particles = Array.from({ length: 50 }, () => ({
       x: Math.random() * canvas.offsetWidth,
       y: Math.random() * canvas.offsetHeight,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.3,
-      radius: Math.random() * 1.5 + 0.5,
-      opacity: Math.random() * 0.4 + 0.1,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      radius: Math.random() * 2 + 1,
+      opacity: Math.random() * 0.5 + 0.2,
+      hue: Math.random() * 60 + 240, // 紫色到蓝色范围
     }));
     
     let animationId: number;
@@ -162,34 +163,44 @@ function ParticleNetwork() {
       ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
       
       // 绘制连线
-      ctx.strokeStyle = 'rgba(139, 92, 246, 0.08)';
-      ctx.lineWidth = 0.5;
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
           const dx = particles[i].x - particles[j].x;
           const dy = particles[i].y - particles[j].y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 120) {
+          if (dist < 150) {
+            const alpha = (1 - dist / 150) * 0.15;
             ctx.beginPath();
             ctx.moveTo(particles[i].x, particles[i].y);
             ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.globalAlpha = (1 - dist / 120) * 0.5;
+            ctx.strokeStyle = `rgba(139, 92, 246, ${alpha})`;
+            ctx.lineWidth = 1;
             ctx.stroke();
           }
         }
       }
       
       // 绘制粒子
-      ctx.globalAlpha = 1;
       particles.forEach(p => {
         p.x += p.vx;
         p.y += p.vy;
         if (p.x < 0 || p.x > canvas.offsetWidth) p.vx *= -1;
         if (p.y < 0 || p.y > canvas.offsetHeight) p.vy *= -1;
         
+        // 发光效果
+        const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 3);
+        gradient.addColorStop(0, `hsla(${p.hue}, 80%, 70%, ${p.opacity})`);
+        gradient.addColorStop(1, `hsla(${p.hue}, 80%, 70%, 0)`);
+        
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 3, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        
+        // 核心
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(167, 139, 250, ${p.opacity})`;
+        ctx.fillStyle = `hsla(${p.hue}, 80%, 80%, ${p.opacity + 0.3})`;
         ctx.fill();
       });
       
@@ -214,57 +225,81 @@ function SkeletonLoader() {
       <ParticleNetwork />
       
       {/* 装饰光晕 */}
-      <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-violet-500/10 rounded-full blur-[100px] animate-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-indigo-500/10 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
+      <div className="absolute top-1/4 left-1/4 w-80 h-80 bg-violet-500/10 rounded-full blur-[120px] animate-pulse" />
+      <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-indigo-500/10 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '1s' }} />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-60 h-60 bg-purple-500/15 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '0.5s' }} />
       
       <div className="relative z-10 flex flex-col items-center gap-6">
         {/* 加载动画 */}
         <div className="relative">
-          <div className="absolute inset-0 bg-gradient-to-r from-violet-500 to-indigo-500 rounded-full blur-xl opacity-50 animate-pulse" />
-          <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-2xl shadow-violet-500/30">
-            <Loader2 className="w-8 h-8 text-white animate-spin" />
+          <div className="absolute inset-0 bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500 rounded-full blur-2xl opacity-60 animate-pulse" />
+          <div className="absolute inset-0 bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500 rounded-full blur-xl opacity-40 animate-spin" style={{ animationDuration: '3s' }} />
+          <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 via-purple-500 to-indigo-600 flex items-center justify-center shadow-2xl shadow-violet-500/40">
+            <Loader2 className="w-10 h-10 text-white animate-spin" />
           </div>
         </div>
         
         {/* 文字 */}
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <Sparkles className="w-4 h-4 text-violet-400" />
-            <span className="text-base font-medium bg-gradient-to-r from-violet-300 to-indigo-300 bg-clip-text text-transparent">
+            <Sparkles className="w-5 h-5 text-violet-400 animate-pulse" />
+            <span className="text-lg font-semibold bg-gradient-to-r from-violet-300 via-purple-300 to-indigo-300 bg-clip-text text-transparent">
               正在生成图表
             </span>
           </div>
-          <p className="text-xs text-slate-500">AI 正在分析您的需求...</p>
+          <p className="text-sm text-slate-500">AI 正在分析您的需求...</p>
         </div>
         
-        {/* 进度点 */}
+        {/* 进度条 */}
         <div className="flex gap-1.5">
-          {[0, 1, 2].map(i => (
+          {[0, 1, 2, 3, 4].map(i => (
             <div
               key={i}
-              className="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-violet-400 to-indigo-400"
-              style={{ animation: 'bounce 1s ease-in-out infinite', animationDelay: `${i * 0.15}s` }}
+              className="w-2 h-2 rounded-full bg-gradient-to-r from-violet-400 to-indigo-400"
+              style={{ 
+                animation: 'pulse 1s ease-in-out infinite', 
+                animationDelay: `${i * 0.1}s` 
+              }}
             />
           ))}
         </div>
       </div>
       
-      {/* 骨架结构 */}
-      <div className="absolute inset-0 flex items-center justify-center opacity-20">
-        <div className="w-full max-w-2xl p-8">
-          <div className="flex justify-center gap-8 mb-16">
+      {/* 骨架结构动画 */}
+      <div className="absolute inset-0 flex items-center justify-center opacity-15">
+        <div className="w-full max-w-3xl p-8">
+          {/* 第一层节点 */}
+          <div className="flex justify-center gap-6 mb-12">
             {[0, 1, 2].map(i => (
-              <div key={i} className="h-12 w-28 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.2}s` }} />
+              <div 
+                key={i} 
+                className="h-14 w-32 bg-gradient-to-r from-violet-600/30 to-indigo-600/30 rounded-xl animate-pulse border border-violet-500/20" 
+                style={{ animationDelay: `${i * 0.15}s` }} 
+              />
             ))}
           </div>
-          <div className="flex justify-center gap-6 mb-16">
-            {[0, 1, 2, 3].map(i => (
-              <div key={i} className="h-14 w-24 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.15}s` }} />
+          {/* 连接线 */}
+          <div className="flex justify-center mb-12">
+            <div className="w-px h-16 bg-gradient-to-b from-violet-500/30 to-transparent animate-pulse" />
+          </div>
+          {/* 第二层节点 */}
+          <div className="flex justify-center gap-4 mb-12">
+            {[0, 1, 2, 3, 4].map(i => (
+              <div 
+                key={i} 
+                className="h-16 w-28 bg-gradient-to-r from-purple-600/30 to-violet-600/30 rounded-xl animate-pulse border border-purple-500/20" 
+                style={{ animationDelay: `${i * 0.1}s` }} 
+              />
             ))}
           </div>
-          <div className="flex justify-center gap-10">
+          {/* 第三层节点 */}
+          <div className="flex justify-center gap-8">
             {[0, 1, 2].map(i => (
-              <div key={i} className="h-10 w-20 bg-slate-700/50 rounded-lg animate-pulse" style={{ animationDelay: `${i * 0.25}s` }} />
+              <div 
+                key={i} 
+                className="h-12 w-24 bg-gradient-to-r from-indigo-600/30 to-violet-600/30 rounded-xl animate-pulse border border-indigo-500/20" 
+                style={{ animationDelay: `${i * 0.2}s` }} 
+              />
             ))}
           </div>
         </div>
@@ -277,26 +312,37 @@ function SkeletonLoader() {
 function CompleteAnimation() {
   return (
     <div className="absolute inset-0 pointer-events-none z-20 overflow-hidden">
-      {/* 中心光晕 */}
-      <div 
-        className="absolute inset-0 flex items-center justify-center"
-        style={{ animation: 'completeGlow 0.8s ease-out forwards' }}
-      >
-        <div className="w-32 h-32 rounded-full bg-gradient-to-r from-violet-500/40 to-indigo-500/40 blur-2xl" />
+      {/* 多层光晕 */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        {[0, 1, 2].map(i => (
+          <div
+            key={i}
+            className="absolute rounded-full bg-gradient-to-r from-violet-500/30 via-purple-500/30 to-indigo-500/30 blur-3xl"
+            style={{
+              width: `${200 + i * 80}px`,
+              height: `${200 + i * 80}px`,
+              animation: `completeGlow 1s ease-out ${i * 0.1}s forwards`,
+            }}
+          />
+        ))}
       </div>
       
-      {/* 粒子爆发 */}
+      {/* 粒子爆发 - 更多粒子 */}
       <div className="absolute inset-0 flex items-center justify-center">
-        {Array.from({ length: 16 }).map((_, i) => {
-          const angle = (i * 22.5) * Math.PI / 180;
-          const distance = 80 + Math.random() * 40;
+        {Array.from({ length: 24 }).map((_, i) => {
+          const angle = (i * 15) * Math.PI / 180;
+          const distance = 100 + Math.random() * 60;
+          const colors = ['#8b5cf6', '#6366f1', '#a855f7', '#ec4899', '#3b82f6', '#06b6d4'];
           return (
             <div
               key={i}
-              className="absolute w-1.5 h-1.5 rounded-full"
+              className="absolute rounded-full"
               style={{
-                background: `linear-gradient(135deg, ${['#8b5cf6', '#6366f1', '#a855f7', '#ec4899'][i % 4]})`,
-                animation: `particleExplode 0.6s ease-out ${i * 0.03}s forwards`,
+                width: `${4 + Math.random() * 4}px`,
+                height: `${4 + Math.random() * 4}px`,
+                background: `radial-gradient(circle, ${colors[i % colors.length]}, transparent)`,
+                boxShadow: `0 0 10px ${colors[i % colors.length]}`,
+                animation: `particleExplode 0.8s ease-out ${i * 0.02}s forwards`,
                 '--tx': `${Math.cos(angle) * distance}px`,
                 '--ty': `${Math.sin(angle) * distance}px`,
               } as React.CSSProperties}
@@ -305,15 +351,28 @@ function CompleteAnimation() {
         })}
       </div>
       
+      {/* 成功图标闪烁 */}
+      <div 
+        className="absolute inset-0 flex items-center justify-center"
+        style={{ animation: 'successPop 0.5s ease-out forwards' }}
+      >
+        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400/40 to-green-500/40 blur-2xl" />
+      </div>
+      
       <style jsx>{`
         @keyframes completeGlow {
-          0% { opacity: 0; transform: scale(0.5); }
-          50% { opacity: 1; transform: scale(1.5); }
-          100% { opacity: 0; transform: scale(2); }
+          0% { opacity: 0; transform: scale(0.3); }
+          40% { opacity: 1; transform: scale(1.2); }
+          100% { opacity: 0; transform: scale(2.5); }
         }
         @keyframes particleExplode {
           0% { opacity: 1; transform: translate(0, 0) scale(1); }
           100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+        }
+        @keyframes successPop {
+          0% { opacity: 0; transform: scale(0); }
+          50% { opacity: 1; transform: scale(1.3); }
+          100% { opacity: 0; transform: scale(1.5); }
         }
       `}</style>
     </div>
@@ -322,10 +381,10 @@ function CompleteAnimation() {
 
 export function MermaidRenderer({ code, className = "", isStreaming = true }: MermaidRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const svgContainerRef = useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>("");
   const [isRendering, setIsRendering] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
-  const [isReady, setIsReady] = useState(false);
   const renderCountRef = useRef(0);
   const lastCodeRef = useRef<string>("");
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -343,23 +402,25 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
   useEffect(() => {
     if (wasStreamingRef.current && !isStreaming && svgContent) {
       setShowComplete(true);
-      setTimeout(() => setShowComplete(false), 800);
+      setTimeout(() => setShowComplete(false), 1000);
     }
     wasStreamingRef.current = isStreaming;
   }, [isStreaming, svgContent]);
 
-  // 重置
+  // 重置缩放和平移
   useEffect(() => {
     if (!isStreaming && svgContent) {
       setScale(1);
       setPosition({ x: 0, y: 0 });
-      setTimeout(() => setIsReady(true), 100);
     }
   }, [isStreaming, svgContent]);
 
   // 渲染
   const renderDiagram = useCallback(async (codeToRender: string) => {
-    if (!codeToRender || codeToRender === lastCodeRef.current) return;
+    if (!codeToRender) return;
+    
+    // 流式输出时，允许重新渲染相同的代码（因为可能是增量更新）
+    if (!isStreaming && codeToRender === lastCodeRef.current) return;
     lastCodeRef.current = codeToRender;
     
     setIsRendering(true);
@@ -378,6 +439,7 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       } catch {
         document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
         setIsRendering(false);
+        lastCodeRef.current = ""; // 允许重试
         return;
       }
       
@@ -385,6 +447,7 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       
       if (!svg || svg.includes('Syntax error') || svg.includes('Parse error') || svg.includes('Error in text')) {
         setIsRendering(false);
+        lastCodeRef.current = ""; // 允许重试
         return;
       }
       
@@ -407,16 +470,20 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       
       setSvgContent(svg);
     } catch {
-      // 静默处理
+      lastCodeRef.current = ""; // 允许重试
     } finally {
       setIsRendering(false);
     }
   }, [isStreaming]);
 
   useEffect(() => {
-    if (!code) { setSvgContent(""); setIsReady(false); return; }
+    if (!code) { 
+      setSvgContent(""); 
+      lastCodeRef.current = "";
+      return; 
+    }
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 150 : 50);
+    debounceTimerRef.current = setTimeout(() => renderDiagram(code), isStreaming ? 100 : 30);
     return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
   }, [code, isStreaming, renderDiagram]);
 
@@ -450,7 +517,7 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
     
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.92 : 1.08;
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
       setScale(prev => Math.max(0.2, Math.min(5, prev * delta)));
     };
     
@@ -465,8 +532,8 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
     setIsPanning(true);
   }, [isStreaming, position]);
 
-  const zoomIn = useCallback(() => setScale(prev => Math.min(5, prev * 1.25)), []);
-  const zoomOut = useCallback(() => setScale(prev => Math.max(0.2, prev / 1.25)), []);
+  const zoomIn = useCallback(() => setScale(prev => Math.min(5, prev * 1.2)), []);
+  const zoomOut = useCallback(() => setScale(prev => Math.max(0.2, prev / 1.2)), []);
   const resetView = useCallback(() => { setScale(1); setPosition({ x: 0, y: 0 }); }, []);
 
   const hasMinContent = useMemo(() => code && code.trim().length >= 50, [code]);
@@ -478,10 +545,17 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       style={{ minHeight: "400px" }}
     >
       {/* 背景纹理 */}
-      <div className="absolute inset-0 opacity-30" style={{
-        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(139, 92, 246, 0.15) 1px, transparent 0)',
-        backgroundSize: '40px 40px'
+      <div className="absolute inset-0 opacity-20" style={{
+        backgroundImage: `
+          radial-gradient(circle at 1px 1px, rgba(139, 92, 246, 0.3) 1px, transparent 0),
+          radial-gradient(circle at 20px 20px, rgba(99, 102, 241, 0.15) 1px, transparent 0)
+        `,
+        backgroundSize: '40px 40px, 60px 60px'
       }} />
+      
+      {/* 装饰光晕 */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-600/5 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-indigo-600/5 rounded-full blur-[150px] pointer-events-none" />
       
       {/* 骨架屏 */}
       {isStreaming && !svgContent && hasMinContent && <SkeletonLoader />}
@@ -490,10 +564,11 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       {!code && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 flex items-center justify-center">
-              <Sparkles className="w-8 h-8 text-violet-400" />
+            <div className="w-20 h-20 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-violet-500/20 via-purple-500/20 to-indigo-500/20 flex items-center justify-center border border-violet-500/10 shadow-lg shadow-violet-500/10">
+              <Sparkles className="w-10 h-10 text-violet-400" />
             </div>
-            <p className="text-slate-500">输入描述后生成图表</p>
+            <p className="text-slate-400 text-lg font-medium mb-2">输入描述后生成图表</p>
+            <p className="text-slate-600 text-sm">支持流程图、架构图、时序图等多种图表类型</p>
           </div>
         </div>
       )}
@@ -504,6 +579,7 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       {/* SVG 内容 */}
       {svgContent && (
         <div 
+          ref={svgContainerRef}
           className={`w-full h-full min-h-[400px] ${isStreaming ? "cursor-default" : isPanning ? "cursor-grabbing" : "cursor-grab"}`}
           onMouseDown={handleMouseDown}
         >
@@ -511,11 +587,11 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
             className="w-full h-full flex items-center justify-center p-6"
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
-              transition: isPanning ? 'none' : 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+              transition: isPanning ? 'none' : 'transform 0.15s ease-out',
             }}
           >
             <div 
-              className={`transition-all duration-700 ${isReady && !isStreaming ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+              className="mermaid-diagram"
               dangerouslySetInnerHTML={{ __html: svgContent }}
             />
           </div>
@@ -525,20 +601,32 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       {/* 缩放控制 */}
       {svgContent && !isStreaming && (
         <div 
-          className="absolute bottom-5 right-5 flex items-center gap-0.5 bg-[#12121a]/95 backdrop-blur-xl rounded-2xl p-1 border border-white/[0.08] shadow-2xl shadow-black/50"
-          style={{ animation: 'slideUp 0.4s ease-out' }}
+          className="absolute bottom-5 right-5 flex items-center gap-1 bg-[#1a1a2e]/95 backdrop-blur-xl rounded-2xl p-1.5 border border-white/[0.06] shadow-2xl shadow-black/60"
+          style={{ animation: 'fadeInUp 0.3s ease-out' }}
         >
-          <button onClick={zoomOut} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="缩小">
+          <button 
+            onClick={zoomOut} 
+            className="group p-2.5 hover:bg-white/[0.08] rounded-xl transition-all duration-200 active:scale-95" 
+            title="缩小"
+          >
             <ZoomOut className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
-          <div className="px-2 min-w-[52px] text-center">
-            <span className="text-xs font-medium text-slate-300 tabular-nums">{Math.round(scale * 100)}%</span>
+          <div className="px-3 min-w-[56px] text-center">
+            <span className="text-xs font-semibold text-slate-200 tabular-nums">{Math.round(scale * 100)}%</span>
           </div>
-          <button onClick={zoomIn} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="放大">
+          <button 
+            onClick={zoomIn} 
+            className="group p-2.5 hover:bg-white/[0.08] rounded-xl transition-all duration-200 active:scale-95" 
+            title="放大"
+          >
             <ZoomIn className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
-          <div className="w-px h-6 bg-white/[0.08] mx-1" />
-          <button onClick={resetView} className="group p-2.5 hover:bg-white/[0.06] rounded-xl transition-all duration-200" title="重置视图">
+          <div className="w-px h-5 bg-white/[0.06] mx-1" />
+          <button 
+            onClick={resetView} 
+            className="group p-2.5 hover:bg-white/[0.08] rounded-xl transition-all duration-200 active:scale-95" 
+            title="重置视图"
+          >
             <Maximize2 className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
           </button>
         </div>
@@ -547,16 +635,16 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       {/* 操作提示 */}
       {svgContent && !isStreaming && (
         <div 
-          className="absolute bottom-5 left-5 flex items-center gap-3 bg-[#12121a]/95 backdrop-blur-xl px-4 py-2.5 rounded-2xl border border-white/[0.08] shadow-2xl shadow-black/50"
-          style={{ animation: 'slideUp 0.4s ease-out 0.1s backwards' }}
+          className="absolute bottom-5 left-5 flex items-center gap-4 bg-[#1a1a2e]/95 backdrop-blur-xl px-4 py-3 rounded-2xl border border-white/[0.06] shadow-2xl shadow-black/60"
+          style={{ animation: 'fadeInUp 0.3s ease-out 0.05s backwards' }}
         >
           <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Move className="w-3.5 h-3.5" />
+            <Move className="w-4 h-4 text-violet-400" />
             <span>拖拽平移</span>
           </div>
-          <div className="w-px h-4 bg-white/[0.08]" />
+          <div className="w-px h-4 bg-white/[0.06]" />
           <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="text-base">🖱️</span>
+            <span className="text-sm">🖱️</span>
             <span>滚轮缩放</span>
           </div>
         </div>
@@ -564,86 +652,140 @@ export function MermaidRenderer({ code, className = "", isStreaming = true }: Me
       
       {/* 渲染中指示器 */}
       {isRendering && svgContent && (
-        <div className="absolute top-4 right-4 flex items-center gap-2 bg-violet-500/20 backdrop-blur-sm px-3 py-2 rounded-xl border border-violet-500/20">
-          <Loader2 className="w-4 h-4 text-violet-400 animate-spin" />
-          <span className="text-xs text-violet-300 font-medium">更新中...</span>
+        <div 
+          className="absolute top-4 right-4 flex items-center gap-2 bg-violet-500/20 backdrop-blur-md px-4 py-2.5 rounded-xl border border-violet-500/20 shadow-lg shadow-violet-500/10"
+          style={{ animation: 'pulse 1.5s ease-in-out infinite' }}
+        >
+          <Loader2 className="w-4 h-4 text-violet-300 animate-spin" />
+          <span className="text-sm text-violet-200 font-medium">更新中...</span>
         </div>
       )}
       
       {/* 全局样式 */}
       <style jsx global>{`
-        @keyframes slideUp {
+        @keyframes fadeInUp {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
         
-        .mermaid svg { max-width: none; height: auto; }
-        
-        /* 节点样式 */
-        .mermaid .node rect,
-        .mermaid .node circle,
-        .mermaid .node ellipse,
-        .mermaid .node polygon,
-        .mermaid .node path {
-          filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-          transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        .mermaid-diagram svg { 
+          max-width: none; 
+          height: auto;
         }
         
-        .mermaid .node:hover rect,
-        .mermaid .node:hover circle,
-        .mermaid .node:hover ellipse,
-        .mermaid .node:hover polygon,
-        .mermaid .node:hover path {
-          filter: drop-shadow(0 8px 16px rgba(139, 92, 246, 0.4)) brightness(1.1);
-          transform: scale(1.02);
+        /* 节点出现动画 */
+        .mermaid-diagram .node {
+          animation: nodeAppear 0.5s ease-out backwards;
         }
         
-        /* 连接线 */
-        .mermaid .edgePath path {
-          transition: stroke 0.3s ease, stroke-width 0.3s ease;
+        .mermaid-diagram .node:nth-child(1) { animation-delay: 0.05s; }
+        .mermaid-diagram .node:nth-child(2) { animation-delay: 0.1s; }
+        .mermaid-diagram .node:nth-child(3) { animation-delay: 0.15s; }
+        .mermaid-diagram .node:nth-child(4) { animation-delay: 0.2s; }
+        .mermaid-diagram .node:nth-child(5) { animation-delay: 0.25s; }
+        
+        @keyframes nodeAppear {
+          from { 
+            opacity: 0; 
+            transform: translateY(10px) scale(0.9);
+          }
+          to { 
+            opacity: 1; 
+            transform: translateY(0) scale(1);
+          }
         }
         
-        .mermaid .edgePath:hover path {
-          stroke: #8b5cf6 !important;
-          stroke-width: 2.5px !important;
+        /* 节点基础样式 */
+        .mermaid-diagram .node rect,
+        .mermaid-diagram .node circle,
+        .mermaid-diagram .node ellipse,
+        .mermaid-diagram .node polygon,
+        .mermaid-diagram .node path {
+          filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
         
-        /* 标签 */
-        .mermaid .label {
+        /* 节点悬停效果 */
+        .mermaid-diagram .node:hover rect,
+        .mermaid-diagram .node:hover circle,
+        .mermaid-diagram .node:hover ellipse,
+        .mermaid-diagram .node:hover polygon,
+        .mermaid-diagram .node:hover path {
+          filter: drop-shadow(0 8px 20px rgba(139, 92, 246, 0.5)) brightness(1.15);
+          transform: scale(1.03) translateY(-2px);
+        }
+        
+        /* 连接线动画 */
+        .mermaid-diagram .edgePath path {
+          stroke-dasharray: 1000;
+          stroke-dashoffset: 1000;
+          animation: drawLine 1s ease-out forwards;
+          transition: stroke 0.2s ease, stroke-width 0.2s ease;
+        }
+        
+        @keyframes drawLine {
+          to { stroke-dashoffset: 0; }
+        }
+        
+        .mermaid-diagram .edgePath:hover path {
+          stroke: #a78bfa !important;
+          stroke-width: 3px !important;
+          filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.6));
+        }
+        
+        /* 箭头悬停 */
+        .mermaid-diagram .edgePath:hover marker path {
+          fill: #a78bfa;
+        }
+        
+        /* 标签样式 */
+        .mermaid-diagram .label {
           font-family: 'Inter', system-ui, sans-serif !important;
-          transition: color 0.2s ease;
+          transition: all 0.2s ease;
         }
         
-        .mermaid .node:hover .label {
-          color: #fff !important;
+        .mermaid-diagram .node:hover .label {
+          text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
         }
         
         /* 思维导图 */
-        .mermaid .mindmap-node {
-          transition: transform 0.2s ease, filter 0.2s ease;
+        .mermaid-diagram .mindmap-node {
+          transition: transform 0.25s ease, filter 0.25s ease;
         }
         
-        .mermaid .mindmap-node:hover {
-          transform: scale(1.05);
-          filter: brightness(1.2);
+        .mermaid-diagram .mindmap-node:hover {
+          transform: scale(1.08);
+          filter: brightness(1.25) drop-shadow(0 0 15px rgba(139, 92, 246, 0.4));
         }
         
-        /* 时序图 */
-        .mermaid .actor {
-          transition: filter 0.2s ease;
+        /* 时序图参与者 */
+        .mermaid-diagram .actor {
+          transition: filter 0.2s ease, transform 0.2s ease;
         }
         
-        .mermaid .actor:hover {
-          filter: brightness(1.2) drop-shadow(0 0 8px rgba(139, 92, 246, 0.3));
+        .mermaid-diagram .actor:hover {
+          filter: brightness(1.2) drop-shadow(0 0 12px rgba(139, 92, 246, 0.4));
+          transform: scale(1.02);
         }
         
         /* 状态图 */
-        .mermaid .statediagram-state {
-          transition: filter 0.2s ease;
+        .mermaid-diagram .statediagram-state {
+          transition: filter 0.2s ease, transform 0.2s ease;
         }
         
-        .mermaid .statediagram-state:hover {
+        .mermaid-diagram .statediagram-state:hover {
           filter: brightness(1.2);
+          transform: scale(1.03);
+        }
+        
+        /* ER图实体 */
+        .mermaid-diagram .entity {
+          transition: filter 0.2s ease, transform 0.2s ease;
+        }
+        
+        .mermaid-diagram .entity:hover {
+          filter: brightness(1.15) drop-shadow(0 0 10px rgba(139, 92, 246, 0.3));
+          transform: scale(1.02);
         }
       `}</style>
     </div>
