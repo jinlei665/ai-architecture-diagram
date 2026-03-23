@@ -1152,6 +1152,152 @@ export function MermaidRenderer({
       // 打印 SVG 开头部分
       console.log("SVG start (500 chars):", processedSvg.substring(0, 500));
       
+      // === 流程图/架构图节点文字颜色修复 ===
+      // 对于非 ER 图，检查节点背景颜色，如果背景是浅色则设置深色文字
+      if (!cleanCode.toLowerCase().includes('erdiagram') && 
+          (cleanCode.toLowerCase().includes('flowchart') || cleanCode.toLowerCase().includes('graph'))) {
+        console.log("Applying flowchart/graph node text color fixes...");
+        
+        // 定义浅色背景颜色列表（这些背景需要深色文字）
+        // 浅色定义：RGB 任意分量 > 128 或亮度较高的颜色
+        const lightBgPatterns = [
+          /fill="#e3f2fd"/i,  // 浅蓝
+          /fill="#fff3e0"/i,  // 浅橙
+          /fill="#e8f5e9"/i,  // 浅绿
+          /fill="#f3e5f5"/i,  // 浅紫
+          /fill="#fff8e1"/i,  // 浅黄
+          /fill="#fce4ec"/i,  // 浅粉
+          /fill="#eceff1"/i,  // 浅灰
+          /fill="#f5f5f5"/i,  // 浅灰白
+          /fill="#ffffff"/i,  // 白色
+          /fill="#fff"/i,     // 白色简写
+          /fill="white"/i,    // 白色名称
+          /fill="#ff9900"/i,  // AWS 橙色
+          /fill="#569a31"/i,  // AWS 绿色
+          /fill="#3b48cc"/i,  // AWS 蓝色
+          /fill="#8c4fff"/i,  // AWS 紫色
+          /fill="#d13212"/i,  // AWS 红色
+        ];
+        
+        // 找到所有节点组（g 元素包含 class="node"）
+        // 在每个节点组内，找到 rect（背景）和 text（文字）元素
+        // 检查 rect 的 fill 属性，如果是浅色，设置对应 text 为深色
+        
+        // 方法1：直接替换 SVG 中的颜色属性
+        // 找到所有浅色背景的 rect，然后替换同一节点内的 text 颜色
+        
+        // 解析 SVG，找到每个节点
+        const nodePattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>/gi;
+        let nodeMatch;
+        let updatedSvg = processedSvg;
+        
+        while ((nodeMatch = nodePattern.exec(processedSvg)) !== null) {
+          const nodeGroup = nodeMatch[0];
+          const nodeContent = nodeMatch[1];
+          
+          // 检查是否有浅色背景的 rect
+          const rectMatch = nodeContent.match(/<rect[^>]*fill="([^"]*)"[^>]*>/i);
+          if (rectMatch) {
+            const fillColor = rectMatch[1];
+            
+            // 判断是否是浅色背景
+            // 简单方法：检查是否在预定义的浅色列表中，或者颜色亮度较高
+            let isLightBg = lightBgPatterns.some(p => p.test(`fill="${fillColor}"`));
+            
+            // 如果不在预定义列表，尝试计算亮度
+            if (!isLightBg && fillColor.startsWith('#')) {
+              const hex = fillColor.slice(1);
+              if (hex.length === 3) {
+                const r = parseInt(hex[0] + hex[0], 16);
+                const g = parseInt(hex[1] + hex[1], 16);
+                const b = parseInt(hex[2] + hex[2], 16);
+                // 计算亮度 (YIQ 公式)
+                const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                isLightBg = brightness > 128;
+              } else if (hex.length === 6) {
+                const r = parseInt(hex.slice(0, 2), 16);
+                const g = parseInt(hex.slice(2, 4), 16);
+                const b = parseInt(hex.slice(4, 6), 16);
+                const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+                isLightBg = brightness > 128;
+              }
+            }
+            
+            if (isLightBg) {
+              // 找到该节点内的所有 text 元素，设置深色文字
+              const textColor = '#1e293b'; // 深色文字
+              const updatedNodeContent = nodeContent.replace(
+                /<text([^>]*)fill="[^"]*"([^>]*)>/gi, 
+                `<text$1fill="${textColor}"$2>`
+              ).replace(
+                /<text((?![^>]*fill=)[^>]*)>/gi, 
+                `<text$1 fill="${textColor}">`
+              );
+              
+              // 替换原来的节点内容
+              updatedSvg = updatedSvg.replace(nodeGroup, 
+                nodeGroup.replace(nodeContent, updatedNodeContent)
+              );
+              
+              console.log(`Fixed light background node with fill="${fillColor}"`);
+            }
+          }
+        }
+        
+        processedSvg = updatedSvg;
+        
+        // 方法2：注入 CSS 作为兜底
+        // 使用 CSS 变量和选择器来处理动态样式
+        const flowchartStyles = `<style>
+          /* 节点文字颜色 - 根据背景颜色调整 */
+          .node text { fill: #e2e8f0 !important; }
+          
+          /* 浅色背景节点强制深色文字 */
+          /* 通过检查相邻 rect 的 fill 属性（使用 CSS has 选择器） */
+          .node:has(rect[fill="#e3f2fd"]) text,
+          .node:has(rect[fill="#fff3e0"]) text,
+          .node:has(rect[fill="#e8f5e9"]) text,
+          .node:has(rect[fill="#f3e5f5"]) text,
+          .node:has(rect[fill="#fff8e1"]) text,
+          .node:has(rect[fill="#fce4ec"]) text,
+          .node:has(rect[fill="#eceff1"]) text,
+          .node:has(rect[fill="#ffffff"]) text,
+          .node:has(rect[fill="#fff"]) text,
+          .node:has(rect[fill="#ff9900"]) text,
+          .node:has(rect[fill="#569a31"]) text,
+          .node:has(rect[fill="#3b48cc"]) text,
+          .node:has(rect[fill="#8c4fff"]) text,
+          .node:has(rect[fill="#d13212"]) text {
+            fill: #1e293b !important;
+          }
+          
+          /* 边标签样式 */
+          .edgeLabel { 
+            background-color: #1e293b !important; 
+          }
+          .edgeLabel rect { 
+            fill: #1e293b !important; 
+          }
+          .edgeLabel text { 
+            fill: #e2e8f0 !important; 
+          }
+          
+          /* 集群/子图样式 */
+          .cluster rect {
+            fill: #0f172a !important;
+            stroke: #475569 !important;
+          }
+          .cluster text {
+            fill: #94a3b8 !important;
+          }
+        </style>`;
+        
+        // 在 SVG 开头注入样式
+        processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + flowchartStyles);
+        
+        console.log("Flowchart/graph node text color fixes applied");
+      }
+      
       // === ER 图专用样式修复 ===
       // Mermaid ER 图使用内联 fill 属性，CSS 无法覆盖
       // 必须直接替换属性值
