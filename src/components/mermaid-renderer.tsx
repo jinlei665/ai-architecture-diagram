@@ -673,12 +673,22 @@ function sanitizeMermaidCode(code: string): string {
     // 修复5: 移除行尾的孤立数字
     cleanCode = cleanCode.replace(/(\})\s*\d+\s*$/gm, '$1');
     
-    // 修复6: 移除字段定义中多余的数字
+    // 修复6: 移除所有行首的数字（LLM 可能输出编号列表）
+    // 例如: "1  string id PK" -> "string id PK"
+    cleanCode = cleanCode.replace(/^(\s*)\d+\s+/gm, '$1');
+    
+    // 修复7: 移除字段类型后面紧跟的数字
+    // 例如: "string 1name" -> "string name"
+    // 例如: "int 2age" -> "int age"
+    cleanCode = cleanCode.replace(/\b(string|int|decimal|datetime|boolean|text)\s+\d+(\w)/gi, '$1 $2');
+    
+    // 修复8: 清理字段定义行
     const lines = cleanCode.split('\n');
     const fixedLines = lines.map(line => {
       const trimmed = line.trim();
       
       // 检查是否在实体定义块内（字段定义行）
+      // 格式: fieldName type [constraint] 或 type fieldName [constraint]
       if (/^\s*(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed) || 
           /^\s*\w+\s+(string|int|decimal|datetime|boolean|text)\s+/.test(trimmed)) {
         let fixed = line;
@@ -687,7 +697,12 @@ function sanitizeMermaidCode(code: string): string {
         fixed = fixed.replace(/(PK|FK|UK)(\d+)/gi, '$1');
         
         // 移除字段类型后面多余的数字（不是约束符号）
-        fixed = fixed.replace(/(string|int|decimal|datetime|boolean|text)\s+(\w+)\s+(\d+)(?!\s*(?:PK|FK|UK))/gi, '$1 $2');
+        // 例如: "int id 123" -> "int id"
+        fixed = fixed.replace(/\b(string|int|decimal|datetime|boolean|text)\s+(\w+)\s+\d+(?!\s*(?:PK|FK|UK))/gi, '$1 $2');
+        
+        // 移除字段名前面的数字
+        // 例如: "string 1name" -> "string name"
+        fixed = fixed.replace(/\b(string|int|decimal|datetime|boolean|text)\s+\d+(\w)/gi, '$1 $2');
         
         return fixed;
       }
@@ -696,8 +711,12 @@ function sanitizeMermaidCode(code: string): string {
     });
     cleanCode = fixedLines.join('\n');
     
-    // 修复7: 移除所有行首的数字（可能是 LLM 的编号）
-    cleanCode = cleanCode.replace(/^(\s*)\d+\s+(\w+\s*\{)/gm, '$1$2');
+    // 修复9: 移除实体名前的编号（如 "1ORDER_ITEM {" -> "ORDER_ITEM {"）
+    cleanCode = cleanCode.replace(/^(\s*)\d+(\w+\s*\{)/gm, '$1$2');
+    
+    // 修复10: 移除关系行中的编号
+    // 例如: "1 USER ||--o{ ORDER : places" -> "USER ||--o{ ORDER : places"
+    cleanCode = cleanCode.replace(/^(\s*)\d+\s+(\w+\s+\|)/gm, '$1$2');
     
     console.log("ER diagram code fixes applied");
   }

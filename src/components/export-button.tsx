@@ -30,14 +30,13 @@ export function ExportButton({
     setExporting("png");
     try {
       const dataUrl = await toPng(containerRef.current, {
-        backgroundColor: "#ffffff",
+        backgroundColor: "#0a0a0f", // 深色背景，与页面主题一致
         pixelRatio: 2,
         quality: 1,
         skipFonts: true, // 跳过字体处理，避免 CSS 安全问题
         fontEmbedCSS: "", // 禁用字体嵌入
         filter: (node) => {
-          // 过滤掉可能导致问题的元素
-          if (node.tagName === "STYLE") return false;
+          // 保留 STYLE 元素以保持 ER 图等图表的颜色修复
           if (node.tagName === "LINK") return false;
           return true;
         },
@@ -58,13 +57,13 @@ export function ExportButton({
     setExporting("jpg");
     try {
       const dataUrl = await toJpeg(containerRef.current, {
-        backgroundColor: "#ffffff",
+        backgroundColor: "#0a0a0f", // 深色背景，与页面主题一致
         pixelRatio: 2,
         quality: 0.95,
         skipFonts: true, // 跳过字体处理
         fontEmbedCSS: "", // 禁用字体嵌入
         filter: (node) => {
-          if (node.tagName === "STYLE") return false;
+          // 保留 STYLE 元素以保持 ER 图等图表的颜色修复
           if (node.tagName === "LINK") return false;
           return true;
         },
