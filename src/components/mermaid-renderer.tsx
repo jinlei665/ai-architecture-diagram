@@ -1161,8 +1161,8 @@ export function MermaidRenderer({
         
         // 定义浅色背景的样式类名（这些类名对应浅色背景，需要深色文字）
         // client=#e3f2fd(浅蓝), gateway=#fff3e0(浅橙), service=#e8f5e9(浅绿)
-        // external=#eceff1(浅灰), queue=#fce4ec(浅粉)
-        const lightBgClasses = ['client', 'gateway', 'service', 'external', 'queue'];
+        // database=#f3e5f5(浅紫), cache=#fff8e1(浅黄), external=#eceff1(浅灰), queue=#fce4ec(浅粉)
+        const lightBgClasses = ['client', 'gateway', 'service', 'database', 'cache', 'external', 'queue'];
         
         // 找到所有节点组
         // 节点结构: <g class="node default client" ...>
@@ -1190,31 +1190,31 @@ export function MermaidRenderer({
         // 最简单有效的方法：直接在 SVG 中注入 CSS 样式
         // 使用 CSS 选择器定位浅色背景节点内的文字
         const flowchartStyles = `<style>
-          /* 默认深色背景节点的浅色文字 */
-          .node.database text, .node.database span { fill: #e2e8f0 !important; color: #e2e8f0 !important; }
-          .node.cache text, .node.cache span { fill: #e2e8f0 !important; color: #e2e8f0 !important; }
-          
           /* 浅色背景节点强制深色文字 - 使用 :is() 选择器 */
-          .node:is(.client, .gateway, .service, .external, .queue) text {
+          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) text {
             fill: #1e293b !important;
           }
-          .node:is(.client, .gateway, .service, .external, .queue) span,
-          .node:is(.client, .gateway, .service, .external, .queue) div,
-          .node:is(.client, .gateway, .service, .external, .queue) p {
+          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) span,
+          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) div,
+          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) p {
             color: #1e293b !important;
           }
           
           /* 单独指定每个类名作为备选（兼容性） */
           .node.client text { fill: #1e293b !important; }
-          .node.client span, .node.client div { color: #1e293b !important; }
+          .node.client span, .node.client div, .node.client p { color: #1e293b !important; }
           .node.gateway text { fill: #1e293b !important; }
-          .node.gateway span, .node.gateway div { color: #1e293b !important; }
+          .node.gateway span, .node.gateway div, .node.gateway p { color: #1e293b !important; }
           .node.service text { fill: #1e293b !important; }
-          .node.service span, .node.service div { color: #1e293b !important; }
+          .node.service span, .node.service div, .node.service p { color: #1e293b !important; }
+          .node.database text { fill: #1e293b !important; }
+          .node.database span, .node.database div, .node.database p { color: #1e293b !important; }
+          .node.cache text { fill: #1e293b !important; }
+          .node.cache span, .node.cache div, .node.cache p { color: #1e293b !important; }
           .node.external text { fill: #1e293b !important; }
-          .node.external span, .node.external div { color: #1e293b !important; }
+          .node.external span, .node.external div, .node.external p { color: #1e293b !important; }
           .node.queue text { fill: #1e293b !important; }
-          .node.queue span, .node.queue div { color: #1e293b !important; }
+          .node.queue span, .node.queue div, .node.queue p { color: #1e293b !important; }
           
           /* 边标签样式 */
           .edgeLabel { background-color: #1e293b !important; }
