@@ -39,6 +39,7 @@ function initMermaid() {
     startOnLoad: false,
     theme: "dark",
     securityLevel: "loose",
+    suppressErrorRendering: true, // 禁用错误 SVG 渲染
     fontFamily: "system-ui, -apple-system, sans-serif",
     flowchart: {
       useMaxWidth: false,
@@ -309,6 +310,13 @@ export function MermaidRenderer({
     
     setIsRendering(true);
     
+    // 清理所有 Mermaid 可能创建的临时元素（在渲染前清理）
+    const cleanupMermaidTempElements = () => {
+      // Mermaid 创建的临时元素通常以 "d" 开头
+      document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
+      document.querySelectorAll('.mermaid-temp').forEach(el => el.remove());
+    };
+    
     try {
       // 清理和修复代码
       let processedCode = sanitizeMermaidCode(codeToRender);
@@ -327,17 +335,29 @@ export function MermaidRenderer({
       // 生成唯一 ID
       const id = `mermaid-${++renderCountRef.current}`;
       
-      // 渲染（静默处理错误）
-      const { svg } = await mermaid.render(id, processedCode);
+      // 渲染
+      let svg = "";
+      try {
+        const result = await mermaid.render(id, processedCode);
+        svg = result.svg;
+      } catch {
+        // 静默处理错误
+        cleanupMermaidTempElements();
+        return;
+      }
+      
+      // 清理 Mermaid 创建的临时元素
+      cleanupMermaidTempElements();
       
       // 检查是否是错误 SVG（Mermaid 会返回包含错误信息的 SVG）
-      if (svg.includes('Syntax error') || 
+      if (!svg || 
+          svg.includes('Syntax error') || 
           svg.includes('Parse error') || 
           svg.includes('Error in text') ||
           svg.includes('mermaid version') ||
           svg.includes('class="error"') ||
           svg.includes('class="error-message"')) {
-        // 这是错误 SVG，不更新显示，保持上一个成功的结果
+        // 这是错误 SVG 或空内容，不更新显示，保持上一个成功的结果
         return;
       }
       
@@ -367,6 +387,8 @@ export function MermaidRenderer({
       // 静默处理解析错误，不输出到控制台
       // 保持上一个成功的渲染结果
     } finally {
+      // 确保最终清理所有临时元素
+      document.querySelectorAll('[id^="dmermaid"]').forEach(el => el.remove());
       setIsRendering(false);
     }
   }, [isStreaming]);
