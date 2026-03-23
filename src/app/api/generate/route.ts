@@ -431,9 +431,9 @@ const ER_PROMPT = `你是数据库设计师。请根据用户描述生成 Mermai
 1. 直接输出 Mermaid 代码，不要任何解释
 2. 代码以 "erDiagram" 开头
 3. 每个实体用大括号定义字段，如: USER { string id PK }
-4. 用关系符号连接实体，如: USER ||--o{ ORDER : 下单
+4. 关系行必须有标签！格式: 实体A ||--o{ 实体B : 关系名称
 5. 每个大括号 { 必须有对应的 }
-6. 保持简洁，2-3个实体即可
+6. 保持简洁，2-4个实体即可
 
 ## 字段类型
 string, int, decimal, datetime, boolean
@@ -441,14 +441,30 @@ string, int, decimal, datetime, boolean
 ## 约束符号
 PK=主键, FK=外键, UK=唯一
 
-## 关系符号
+## 关系符号（每行必须有 : 标签）
 ||--|| 一对一
 ||--|{ 一对多  
 ||--o{ 一对零或多
 
+## 正确示例格式
+erDiagram
+    USER {
+        string id PK
+        string name
+    }
+    ORDER {
+        int id PK
+        decimal total
+    }
+    USER ||--o{ ORDER : places
+
+## 错误示例（缺少标签，会报错！）
+USER ||--o{ ORDER
+
 ## 注意
 - 只输出纯代码，不要 \`\`\`mermaid 标记
 - 确保所有大括号成对闭合
+- 每个关系行必须有 : 标签
 - 不要添加注释或说明文字
 
 请根据用户需求，直接开始输出 ER 图代码：`;

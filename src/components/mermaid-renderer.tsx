@@ -1057,30 +1057,47 @@ export function MermaidRenderer({
       if (cleanCode.toLowerCase().includes('erdiagram')) {
         console.log("Applying ER diagram specific styles...");
         
+        // 方法1：注入 CSS 样式（最可靠）
+        // 在 SVG 开头添加 style 标签，强制覆盖所有元素样式
+        const erStyles = `<style>
+          rect { fill: #1e293b !important; stroke: #8b5cf6 !important; }
+          text { fill: #e2e8f0 !important; }
+          .er.entityBox { fill: #1e293b !important; stroke: #8b5cf6 !important; }
+          .er.attributeBoxEven { fill: #334155 !important; }
+          .er.attributeBoxOdd { fill: #1e293b !important; }
+          path { stroke: #8b5cf6 !important; }
+          circle { stroke: #8b5cf6 !important; fill: #1e293b !important; }
+        </style>`;
+        
+        // 在 <svg> 标签后插入样式
+        processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + erStyles);
+        
+        // 方法2：直接替换属性值（兼容性）
         // 修复实体框的背景色：白色 -> 深色
-        processedSvg = processedSvg.replace(/fill="white"/g, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#ffffff"/g, 'fill="#1e293b"');
-        processedSvg = processedSvg.replace(/fill="#fff"/g, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="white"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#ffffff"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#fff"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#FFF"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#FFFFFF"/gi, 'fill="#1e293b"');
+        
+        // 修复浅色背景（如 #f5f5f5, #fafafa 等）
+        processedSvg = processedSvg.replace(/fill="#f[0-9a-f]{5}"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#e[0-9a-f]{5}"/gi, 'fill="#1e293b"');
+        processedSvg = processedSvg.replace(/fill="#d[0-9a-f]{5}"/gi, 'fill="#334155"');
+        processedSvg = processedSvg.replace(/fill="#c[0-9a-f]{5}"/gi, 'fill="#334155"');
         
         // 修复实体框边框：黑色 -> 紫色
-        processedSvg = processedSvg.replace(/stroke="black"/g, 'stroke="#8b5cf6"');
-        processedSvg = processedSvg.replace(/stroke="#000"/g, 'stroke="#8b5cf6"');
-        processedSvg = processedSvg.replace(/stroke="#000000"/g, 'stroke="#8b5cf6"');
+        processedSvg = processedSvg.replace(/stroke="black"/gi, 'stroke="#8b5cf6"');
+        processedSvg = processedSvg.replace(/stroke="#000"/gi, 'stroke="#8b5cf6"');
+        processedSvg = processedSvg.replace(/stroke="#000000"/gi, 'stroke="#8b5cf6"');
         
-        // 修复文本颜色：黑色 -> 浅色（在 rect 内的 text）
-        // 找到所有 rect 后面的 text 元素，将其 fill 改为浅色
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="black"([^>]*)>/g, '<text$1fill="#e2e8f0"$2>');
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000"([^>]*)>/g, '<text$1fill="#e2e8f0"$2>');
-        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000000"([^>]*)>/g, '<text$1fill="#e2e8f0"$2>');
+        // 修复文本颜色：黑色 -> 浅色
+        processedSvg = processedSvg.replace(/<text([^>]*?)fill="black"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
+        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
+        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#000000"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
         
-        // 修复没有 fill 属性的 text 元素（默认可能是黑色）
-        processedSvg = processedSvg.replace(/<text((?![^>]*fill=)[^>]*)>/g, '<text$1 fill="#e2e8f0">');
-        
-        // 强制所有 text 元素的颜色
-        processedSvg = processedSvg.replace(/<text/g, '<text fill="#e2e8f0" ');
-        // 清理可能重复的 fill 属性
-        processedSvg = processedSvg.replace(/fill="#e2e8f0"\s+fill="#e2e8f0"/g, 'fill="#e2e8f0"');
-        processedSvg = processedSvg.replace(/fill="[^"]*"\s+fill="#e2e8f0"/g, 'fill="#e2e8f0"');
+        // 修复深色文本（如 #333, #666 等）
+        processedSvg = processedSvg.replace(/<text([^>]*?)fill="#[0-6][0-9a-f]{5}"([^>]*)>/gi, '<text$1fill="#e2e8f0"$2>');
         
         console.log("ER diagram styles applied");
       }
