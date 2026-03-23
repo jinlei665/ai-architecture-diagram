@@ -1158,104 +1158,120 @@ export function MermaidRenderer({
           (cleanCode.toLowerCase().includes('flowchart') || cleanCode.toLowerCase().includes('graph'))) {
         console.log("Applying flowchart/graph node text color fixes...");
         
-        // 调试：打印 SVG 结构
+        // 调试：打印完整节点结构
         console.log("=== SVG Structure Debug ===");
         console.log("SVG length:", processedSvg.length);
         
-        // 检查节点结构
-        const nodeGElements = processedSvg.match(/<g[^>]*class="[^"]*node[^"]*"[^>]*>/gi);
-        console.log("Found node g elements:", nodeGElements ? nodeGElements.length : 0);
-        if (nodeGElements) {
-          nodeGElements.slice(0, 5).forEach((g, i) => {
-            console.log(`Node g ${i}:`, g.substring(0, 200));
+        // 检查是否有 foreignObject（HTML 标签）
+        const foreignObjectCount = (processedSvg.match(/<foreignObject/gi) || []).length;
+        console.log("ForeignObject count:", foreignObjectCount);
+        
+        // 检查节点结构 - 打印完整的第一个节点
+        const firstNodeMatch = processedSvg.match(/<g[^>]*class="[^"]*node[^"]*"[^>]*>[\s\S]*?<\/g>/i);
+        if (firstNodeMatch) {
+          console.log("=== First complete node (first 1000 chars) ===");
+          console.log(firstNodeMatch[0].substring(0, 1000));
+        }
+        
+        // 检查 rect 元素（可能有 style 属性而不是 fill 属性）
+        const rectWithStyle = processedSvg.match(/<rect[^>]*style="[^"]*"[^>]*>/gi);
+        console.log("Rect elements with style:", rectWithStyle ? rectWithStyle.length : 0);
+        if (rectWithStyle) {
+          rectWithStyle.slice(0, 5).forEach((r, i) => {
+            console.log(`Rect with style ${i}:`, r.substring(0, 200));
           });
         }
         
         // 检查所有 rect 元素
-        const rectElements = processedSvg.match(/<rect[^>]*fill="[^"]*"[^>]*>/gi);
-        console.log("Found rect elements with fill:", rectElements ? rectElements.length : 0);
-        if (rectElements) {
-          rectElements.slice(0, 10).forEach((r, i) => {
-            console.log(`Rect ${i}:`, r.substring(0, 150));
+        const allRects = processedSvg.match(/<rect[^>]*>/gi);
+        console.log("All rect elements:", allRects ? allRects.length : 0);
+        if (allRects) {
+          allRects.slice(0, 5).forEach((r, i) => {
+            console.log(`Rect ${i}:`, r.substring(0, 200));
           });
         }
         
-        // 检查所有 text 元素
-        const textElements = processedSvg.match(/<text[^>]*fill="[^"]*"[^>]*>/gi);
-        console.log("Found text elements with fill:", textElements ? textElements.length : 0);
-        if (textElements) {
-          textElements.slice(0, 10).forEach((t, i) => {
-            console.log(`Text ${i}:`, t.substring(0, 150));
+        // 检查 span 元素（可能在 foreignObject 内）
+        const spanElements = processedSvg.match(/<span[^>]*style="[^"]*"[^>]*>/gi);
+        console.log("Span elements with style:", spanElements ? spanElements.length : 0);
+        if (spanElements) {
+          spanElements.slice(0, 10).forEach((s, i) => {
+            console.log(`Span ${i}:`, s.substring(0, 150));
           });
         }
         
-        // 简化策略：直接替换所有浅色背景 rect 对应节点的 text 颜色
-        // 定义浅色背景颜色（这些背景需要深色文字）
-        const lightBgColors = [
-          '#e3f2fd', '#fff3e0', '#e8f5e9', '#f3e5f5', '#fff8e1', 
-          '#fce4ec', '#eceff1', '#f5f5f5', '#ffffff', '#fff',
-          '#ff9900', '#569a31', '#3b48cc', '#8c4fff', '#d13212'
-        ];
+        // === 新策略：根据节点的 class 属性确定样式 ===
+        // 节点的 class 包含样式类名，如 "node default client" 或 "node default gateway"
+        // 定义浅色背景的样式类名（这些类名对应浅色背景，需要深色文字）
+        const lightBgClasses = ['client', 'gateway', 'service', 'external', 'queue'];
         
-        // 方法1：直接替换每个节点组内的 text 颜色
-        // 遍历每个节点组，检查其 rect 背景色，如果是浅色则设置 text 为深色
-        const nodeGroupPattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>/gi;
-        let match;
+        // 遍历每个节点，检查其 class 属性
+        const nodePattern = /<g([^>]*)class="([^"]*node[^"]*)"([^>]*)>([\s\S]*?)<\/g>/gi;
+        let nodeMatch;
         
-        while ((match = nodeGroupPattern.exec(processedSvg)) !== null) {
-          const fullMatch = match[0];
-          const groupContent = match[1];
+        while ((nodeMatch = nodePattern.exec(processedSvg)) !== null) {
+          const fullMatch = nodeMatch[0];
+          const beforeClass = nodeMatch[1];
+          const classAttr = nodeMatch[2];
+          const afterClass = nodeMatch[3];
+          const nodeContent = nodeMatch[4];
           
-          // 检查该节点组内的 rect 的 fill 颜色
-          const rectFillMatch = groupContent.match(/<rect[^>]*fill="([^"]+)"[^>]*>/i);
-          if (rectFillMatch) {
-            const fillColor = rectFillMatch[1].toLowerCase();
-            console.log("Node rect fill color:", fillColor);
+          // 检查 class 是否包含浅色背景的样式类名
+          const hasLightBgClass = lightBgClasses.some(cls => 
+            new RegExp(`\\b${cls}\\b`).test(classAttr)
+          );
+          
+          if (hasLightBgClass) {
+            console.log(`Found light background node with class: ${classAttr}`);
             
-            // 检查是否是浅色背景
-            const isLightBg = lightBgColors.some(c => c.toLowerCase() === fillColor) || 
-                              fillColor === 'white';
+            // 修改该节点内所有文字的颜色
+            // 1. 修改 SVG text 元素的 fill 属性
+            let fixedContent = nodeContent.replace(
+              /<text([^>]*)>/gi,
+              (match, attrs) => {
+                // 如果已有 fill 属性，替换它
+                if (/fill=/i.test(attrs)) {
+                  return `<text${attrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
+                }
+                // 否则添加 fill 属性
+                return `<text${attrs} fill="#1e293b">`;
+              }
+            );
             
-            if (isLightBg) {
-              console.log("Found light background node, fixing text color...");
-              // 替换该组内所有 text 的 fill 为深色
-              const fixedContent = groupContent.replace(
-                /<text([^>]*)fill="[^"]*"([^>]*)>/gi,
-                '<text$1fill="#1e293b"$2>'
-              ).replace(
-                /<text((?![^>]*fill=)[^>]*)>/gi,
-                '<text$1 fill="#1e293b">'
-              );
-              
-              // 替换原 SVG 中的节点组
-              processedSvg = processedSvg.replace(fullMatch, 
-                fullMatch.replace(groupContent, fixedContent)
-              );
-            }
+            // 2. 修改 foreignObject 内 HTML 元素的颜色
+            // 替换 style 中的 color 属性
+            fixedContent = fixedContent.replace(
+              /style="([^"]*)"/gi,
+              (match, styleContent) => {
+                // 如果已有 color 属性，替换它
+                if (/color:/i.test(styleContent)) {
+                  return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
+                }
+                // 否则添加 color 属性
+                return `style="${styleContent} color: #1e293b;"`;
+              }
+            );
+            
+            // 替换原 SVG 中的节点
+            processedSvg = processedSvg.replace(fullMatch, 
+              `<g${beforeClass}class="${classAttr}"${afterClass}>${fixedContent}</g>`
+            );
           }
         }
         
-        // 方法2：注入 CSS 作为兜底
+        // 注入 CSS 作为兜底
         const flowchartStyles = `<style>
           /* 节点文字颜色 - 默认浅色 */
           .node text { fill: #e2e8f0 !important; }
           
-          /* 浅色背景节点强制深色文字 */
-          .node:has(rect[fill="#e3f2fd"]) text,
-          .node:has(rect[fill="#fff3e0"]) text,
-          .node:has(rect[fill="#e8f5e9"]) text,
-          .node:has(rect[fill="#f3e5f5"]) text,
-          .node:has(rect[fill="#fff8e1"]) text,
-          .node:has(rect[fill="#fce4ec"]) text,
-          .node:has(rect[fill="#eceff1"]) text,
-          .node:has(rect[fill="#ffffff"]) text,
-          .node:has(rect[fill="#fff"]) text,
-          .node:has(rect[fill="#ff9900"]) text,
-          .node:has(rect[fill="#569a31"]) text,
-          .node:has(rect[fill="#3b48cc"]) text,
-          .node:has(rect[fill="#8c4fff"]) text,
-          .node:has(rect[fill="#d13212"]) text {
+          /* 浅色背景节点强制深色文字 - 根据样式类名 */
+          .node.client text, .node.client span,
+          .node.gateway text, .node.gateway span,
+          .node.service text, .node.service span,
+          .node.external text, .node.external span,
+          .node.queue text, .node.queue span {
             fill: #1e293b !important;
+            color: #1e293b !important;
           }
           
           /* 边标签样式 */
