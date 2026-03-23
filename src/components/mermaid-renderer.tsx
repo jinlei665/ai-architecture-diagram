@@ -1008,140 +1008,27 @@ export function MermaidRenderer({
     });
   }, []);
 
-  // 渲染后修复浅色背景节点的文字颜色
+  // 渲染后统一设置流程图节点文字为黑色
   useEffect(() => {
     if (!svgContent || !containerRef.current) return;
     
-    // 使用 setTimeout 确保 DOM 已更新
     setTimeout(() => {
       const container = containerRef.current;
-      if (!container) {
-        console.log('Container ref is null');
-        return;
-      }
+      if (!container) return;
       
-      console.log('Applying DOM-based text color fix...');
-      
-      // 查找所有节点组（多种选择器确保覆盖所有情况）
-      // 1. 带有 flowchart-xxx id 的 g 元素
-      // 2. 带有 node class 的 g 元素
-      // 3. .nodes 容器内直接子 g 元素
-      let nodeGroups = container.querySelectorAll('g[id^="flowchart"], g.node, g[class*="node"]');
-      
-      // 如果没找到，尝试找 .nodes 容器内的节点
-      if (nodeGroups.length === 0) {
-        const nodesContainer = container.querySelector('.nodes, g.nodes');
-        if (nodesContainer) {
-          nodeGroups = nodesContainer.querySelectorAll(':scope > g');
-          console.log(`Found ${nodeGroups.length} nodes in .nodes container`);
-        }
-      }
-      
-      // 如果还是没找到，尝试找所有包含 rect 的 g 元素
-      if (nodeGroups.length === 0) {
-        const allG = container.querySelectorAll('g');
-        const nodesWithRect: Element[] = [];
-        allG.forEach(g => {
-          const rect = g.querySelector(':scope > rect');
-          if (rect && rect.getAttribute('fill')) {
-            nodesWithRect.push(g);
-          }
-        });
-        // 直接遍历数组，不需要转换类型
-        nodesWithRect.forEach((nodeGroup) => {
-          const rect = nodeGroup.querySelector('rect');
-          if (!rect) return;
-          
-          const fill = rect.getAttribute('fill');
-          if (!fill) return;
-          
-          const isLightBg = isLightColorHex(fill);
-          
-          if (isLightBg) {
-            nodeGroup.querySelectorAll('text').forEach((text) => {
-              text.setAttribute('fill', '#1e293b');
-            });
-            nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-              const currentStyle = el.getAttribute('style') || '';
-              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
-              el.setAttribute('style', newStyle);
-            });
-          } else {
-            nodeGroup.querySelectorAll('text').forEach((text) => {
-              text.setAttribute('fill', '#e2e8f0');
-            });
-            nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-              const currentStyle = el.getAttribute('style') || '';
-              const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
-              el.setAttribute('style', newStyle);
-            });
-          }
-        });
-        console.log(`Found ${nodesWithRect.length} g elements with direct rect child`);
-        return;
-      }
-      
-      let fixedCount = 0;
-      
-      nodeGroups.forEach((nodeGroup) => {
-        // 在这个节点组内查找 rect 背景
-        const rect = nodeGroup.querySelector('rect');
-        if (!rect) return;
-        
-        const fill = rect.getAttribute('fill');
-        if (!fill) return;
-        
-        // 检查是否是浅色背景
-        const isLightBg = isLightColorHex(fill);
-        
-        if (isLightBg) {
-          // 浅色背景：使用深色文字
-          nodeGroup.querySelectorAll('text').forEach((text) => {
-            text.setAttribute('fill', '#1e293b');
-          });
-          nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-            const currentStyle = el.getAttribute('style') || '';
-            const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #1e293b;';
-            el.setAttribute('style', newStyle);
-          });
-          fixedCount++;
-        } else {
-          // 深色背景：使用浅色文字
-          nodeGroup.querySelectorAll('text').forEach((text) => {
-            text.setAttribute('fill', '#e2e8f0');
-          });
-          nodeGroup.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
-            const currentStyle = el.getAttribute('style') || '';
-            const newStyle = currentStyle.replace(/color:\s*[^;]+;?/gi, '') + ' color: #e2e8f0;';
-            el.setAttribute('style', newStyle);
-          });
-        }
+      // 简单粗暴：找到所有 foreignObject 内的文字元素，统一设置黑色
+      container.querySelectorAll('foreignObject span, foreignObject div, foreignObject p').forEach((el) => {
+        el.setAttribute('style', 'color: #1e293b !important;');
       });
       
-      console.log(`Fixed ${fixedCount} light-background nodes out of ${nodeGroups.length} total nodes`);
-    }, 300);  // 增加延迟确保 DOM 完全渲染
+      // 同时设置所有 text 元素
+      container.querySelectorAll('text').forEach((text) => {
+        text.setAttribute('fill', '#1e293b');
+      });
+      
+      console.log('Applied unified black text color to all nodes');
+    }, 100);
   }, [svgContent]);
-
-  // 辅助函数：判断十六进制颜色是否是浅色
-  const isLightColorHex = (hexColor: string): boolean => {
-    const hex = hexColor.replace('#', '');
-    if (hex.length !== 6 && hex.length !== 3) return false;
-    
-    let r: number, g: number, b: number;
-    if (hex.length === 3) {
-      r = parseInt(hex[0] + hex[0], 16);
-      g = parseInt(hex[1] + hex[1], 16);
-      b = parseInt(hex[2] + hex[2], 16);
-    } else {
-      r = parseInt(hex.substr(0, 2), 16);
-      g = parseInt(hex.substr(2, 2), 16);
-      b = parseInt(hex.substr(4, 2), 16);
-    }
-    
-    // 计算亮度
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.5;
-  };
 
   // 渲染图表
   useEffect(() => {
@@ -1301,32 +1188,8 @@ export function MermaidRenderer({
           (cleanCode.toLowerCase().includes('flowchart') || cleanCode.toLowerCase().includes('graph'))) {
         console.log("Applying flowchart/graph node text color fixes...");
         
-        // 定义浅色背景的样式类名（这些类名对应浅色背景，需要深色文字）
-        // client=#e3f2fd(浅蓝), gateway=#fff3e0(浅橙), service=#e8f5e9(浅绿)
-        // database=#f3e5f5(浅紫), cache=#fff8e1(浅黄), external=#eceff1(浅灰), queue=#fce4ec(浅粉)
-        const lightBgClasses = ['client', 'gateway', 'service', 'database', 'cache', 'external', 'queue'];
-        
-        // 因为正则匹配嵌套 g 标签比较复杂，我们使用另一种策略：
-        // 直接在 SVG 中查找每个 foreignObject，然后向上找到其父节点组的 class
-        
-        // 更简单的方法：直接替换所有带有浅色背景类名的节点内的文字颜色
-        lightBgClasses.forEach(className => {
-          // 匹配包含该类名的节点组内的所有内容
-          // 结构: <g class="node default className" ...> ... <foreignObject> ... </foreignObject> ... </g>
-          
-          // 方法1: 替换 foreignObject 内所有 style 属性中的 color
-          // 找到该类节点内的 foreignObject，修改其内部元素的 color
-          const pattern = new RegExp(
-            `(<g[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>[\\s\\S]*?<foreignObject[^>]*>)`,
-            'gi'
-          );
-          
-          // 在 foreignObject 开始标签后添加一个带颜色的 span 包裹
-          // 或者直接修改内部的 style
-        });
-        
         // 最简单有效的方法：直接在 SVG 中注入 CSS 样式
-        // 使用 CSS 选择器定位浅色背景节点内的文字
+        // 统一设置所有流程图节点文字为黑色
         const flowchartStyles = `<style>
           /* 节点基础样式 - 确保内容不溢出 */
           .node rect {
@@ -1347,67 +1210,13 @@ export function MermaidRenderer({
             box-sizing: border-box !important;
           }
           
-          /* 浅色背景节点强制深色文字 - 使用 :is() 选择器 */
-          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) text {
-            fill: #1e293b !important;
-          }
-          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) span,
-          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) div,
-          .node:is(.client, .gateway, .service, .database, .cache, .external, .queue) p {
-            color: #1e293b !important;
-          }
+          /* 统一设置所有节点文字为黑色 */
+          .node text { fill: #1e293b !important; }
+          .node span, .node div, .node p { color: #1e293b !important; }
           
-          /* 单独指定每个类名作为备选（兼容性） */
-          .node.client text { fill: #1e293b !important; }
-          .node.client span, .node.client div, .node.client p { color: #1e293b !important; }
-          .node.gateway text { fill: #1e293b !important; }
-          .node.gateway span, .node.gateway div, .node.gateway p { color: #1e293b !important; }
-          .node.service text { fill: #1e293b !important; }
-          .node.service span, .node.service div, .node.service p { color: #1e293b !important; }
-          .node.database text { fill: #1e293b !important; }
-          .node.database span, .node.database div, .node.database p { color: #1e293b !important; }
-          .node.cache text { fill: #1e293b !important; }
-          .node.cache span, .node.cache div, .node.cache p { color: #1e293b !important; }
-          .node.external text { fill: #1e293b !important; }
-          .node.external span, .node.external div, .node.external p { color: #1e293b !important; }
-          .node.queue text { fill: #1e293b !important; }
-          .node.queue span, .node.queue div, .node.queue p { color: #1e293b !important; }
-          
-          /* 使用 :has() 选择器处理浅色背景节点（现代浏览器支持） */
-          g:has(rect[fill="#e3f2fd"]) text, g:has(rect[fill="#E3F2FD"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#e3f2fd"]) span, g:has(rect[fill="#E3F2FD"]) span,
-          g:has(rect[fill="#e3f2fd"]) div, g:has(rect[fill="#E3F2FD"]) div,
-          g:has(rect[fill="#e3f2fd"]) p, g:has(rect[fill="#E3F2FD"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#fff3e0"]) text, g:has(rect[fill="#FFF3E0"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#fff3e0"]) span, g:has(rect[fill="#FFF3E0"]) span,
-          g:has(rect[fill="#fff3e0"]) div, g:has(rect[fill="#FFF3E0"]) div,
-          g:has(rect[fill="#fff3e0"]) p, g:has(rect[fill="#FFF3E0"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#e8f5e9"]) text, g:has(rect[fill="#E8F5E9"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#e8f5e9"]) span, g:has(rect[fill="#E8F5E9"]) span,
-          g:has(rect[fill="#e8f5e9"]) div, g:has(rect[fill="#E8F5E9"]) div,
-          g:has(rect[fill="#e8f5e9"]) p, g:has(rect[fill="#E8F5E9"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#f3e5f5"]) text, g:has(rect[fill="#F3E5F5"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#f3e5f5"]) span, g:has(rect[fill="#F3E5F5"]) span,
-          g:has(rect[fill="#f3e5f5"]) div, g:has(rect[fill="#F3E5F5"]) div,
-          g:has(rect[fill="#f3e5f5"]) p, g:has(rect[fill="#F3E5F5"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#fff8e1"]) text, g:has(rect[fill="#FFF8E1"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#fff8e1"]) span, g:has(rect[fill="#FFF8E1"]) span,
-          g:has(rect[fill="#fff8e1"]) div, g:has(rect[fill="#FFF8E1"]) div,
-          g:has(rect[fill="#fff8e1"]) p, g:has(rect[fill="#FFF8E1"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#eceff1"]) text, g:has(rect[fill="#ECEFF1"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#eceff1"]) span, g:has(rect[fill="#ECEFF1"]) span,
-          g:has(rect[fill="#eceff1"]) div, g:has(rect[fill="#ECEFF1"]) div,
-          g:has(rect[fill="#eceff1"]) p, g:has(rect[fill="#ECEFF1"]) p { color: #1e293b !important; }
-          
-          g:has(rect[fill="#fce4ec"]) text, g:has(rect[fill="#FCE4EC"]) text { fill: #1e293b !important; }
-          g:has(rect[fill="#fce4ec"]) span, g:has(rect[fill="#FCE4EC"]) span,
-          g:has(rect[fill="#fce4ec"]) div, g:has(rect[fill="#FCE4EC"]) div,
-          g:has(rect[fill="#fce4ec"]) p, g:has(rect[fill="#FCE4EC"]) p { color: #1e293b !important; }
+          /* 所有 foreignObject 内文字黑色 */
+          foreignObject text { fill: #1e293b !important; }
+          foreignObject span, foreignObject div, foreignObject p { color: #1e293b !important; }
           
           /* 边标签样式 */
           .edgeLabel { background-color: #1e293b !important; }
@@ -1422,204 +1231,27 @@ export function MermaidRenderer({
         // 在 SVG 开头注入样式
         processedSvg = processedSvg.replace(/(<svg[^>]*>)/, '$1' + flowchartStyles);
         
-        // 额外：直接修改 foreignObject 内 HTML 元素的 style 属性
-        // 这是最可靠的方法，因为内联 style 优先级最高
-        lightBgClasses.forEach(className => {
-          // 找到该类节点内的所有 style 属性，替换 color
-          const nodeWithClassPattern = new RegExp(
-            `(<g[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>)([\\s\\S]*?)(<\\/g>)`,
-            'gi'
-          );
-          
-          processedSvg = processedSvg.replace(nodeWithClassPattern, (match: string, openTag: string, content: string, closeTag: string) => {
-            // 替换 content 中所有 style 属性的 color
-            const fixedContent = content.replace(
-              /style="([^"]*)"/gi,
-              (_styleMatch: string, styleContent: string) => {
-                // 如果已有 color 属性，替换它
-                if (/color:/i.test(styleContent)) {
-                  return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
-                }
-                // 否则添加 color 属性
-                return `style="${styleContent} color: #1e293b;"`;
-              }
-            );
-            return openTag + fixedContent + closeTag;
-          });
-        });
-        
-        // 同时修改 text 元素的 fill 属性
-        lightBgClasses.forEach(className => {
-          const nodeWithClassPattern = new RegExp(
-            `(<g[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>)([\\s\\S]*?)(<\\/g>)`,
-            'gi'
-          );
-          
-          processedSvg = processedSvg.replace(nodeWithClassPattern, (match: string, openTag: string, content: string, closeTag: string) => {
-            // 替换 text 元素的 fill 属性
-            const fixedContent = content.replace(
-              /<text([^>]*)>/gi,
-              (_textMatch: string, attrs: string) => {
-                if (/fill=/i.test(attrs)) {
-                  return `<text${attrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
-                }
-                return `<text${attrs} fill="#1e293b">`;
-              }
-            );
-            return openTag + fixedContent + closeTag;
-          });
-        });
-        
-        // === 基于背景颜色检测的修复（处理没有特定 class 的节点）===
-        // 辅助函数：判断颜色是否是浅色
-        const isLightColor = (hexColor: string): boolean => {
-          // 解析十六进制颜色
-          const hex = hexColor.replace('#', '');
-          if (hex.length !== 6) return false;
-          
-          const r = parseInt(hex.substr(0, 2), 16);
-          const g = parseInt(hex.substr(2, 2), 16);
-          const b = parseInt(hex.substr(4, 2), 16);
-          
-          // 计算亮度 (相对亮度公式)
-          const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          
-          // 亮度 > 0.5 认为是浅色
-          return luminance > 0.5;
-        };
-        
-        // 检查节点的 rect 元素的 fill 属性，如果是浅色背景则修改文字颜色
-        const lightBgColors = [
-          '#e3f2fd', // client 浅蓝
-          '#fff3e0', // gateway 浅橙
-          '#e8f5e9', // service 浅绿
-          '#f3e5f5', // database 浅紫
-          '#fff8e1', // cache 浅黄
-          '#eceff1', // external 浅灰
-          '#fce4ec', // queue 浅粉
-          '#e1f5fe', // 浅蓝变体
-          '#f1f8e9', // 浅绿变体
-          '#fffde7', // 浅黄变体
-          '#fce4ec', // 浅粉变体
-          '#f3e5f5', // 浅紫变体
-        ];
-        
-        // 方法1：匹配节点组 - 更宽松的匹配，处理不同嵌套层级
-        // 直接查找所有 <g class="...node..."> 开始到对应 </g> 的内容
-        // 使用更简单的方法：找到所有 rect，检查背景色，然后修改整个 SVG
-        
-        // 方法2：直接遍历所有 rect 元素，检查背景色，然后替换
-        // 这是最可靠的方法
-        const rectPattern = /<rect([^>]*)>/gi;
-        const rectsToFix: { fullMatch: string; attrs: string }[] = [];
-        
-        // 找出所有浅色背景的 rect
-        let rectMatch;
-        while ((rectMatch = rectPattern.exec(processedSvg)) !== null) {
-          const attrs = rectMatch[1];
-          const fillMatch = attrs.match(/fill="([^"]*)"/i);
-          if (fillMatch) {
-            const fillColor = fillMatch[1].toLowerCase();
-            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
-              (fillColor.startsWith('#') && isLightColor(fillColor));
-            
-            if (isLightBg) {
-              rectsToFix.push({ fullMatch: rectMatch[0], attrs: attrs });
+        // 直接替换所有 style 属性中的 color 为黑色
+        processedSvg = processedSvg.replace(
+          /style="([^"]*)"/gi,
+          (match: string, styleContent: string) => {
+            if (/color:/i.test(styleContent)) {
+              return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
             }
+            return match;
           }
-        }
+        );
         
-        console.log(`Found ${rectsToFix.length} light-background rects to fix`);
-        
-        // 对于每个浅色背景 rect，找到包含它的节点组并修改文字颜色
-        rectsToFix.forEach(({ fullMatch, attrs }) => {
-          // 找到这个 rect 所属的节点组
-          // 通过 rect 的 id 或位置来确定
-          const rectIdMatch = attrs.match(/id="([^"]*)"/i);
-          if (rectIdMatch) {
-            const rectId = rectIdMatch[1];
-            console.log(`Processing rect with id: ${rectId}`);
-          }
-        });
-        
-        // 更直接的方法：直接替换所有浅色背景 rect 所属节点组的文字颜色
-        // 使用 DOM 解析的方式（通过正则模拟）
-        // 找到包含浅色背景 rect 的最小 g 节点组
-        const nodePattern = /<g[^>]*class="[^"]*node[^"]*"[^>]*>([\s\S]*?)<\/g>\s*(?:<\/g>)?/gi;
-        
-        processedSvg = processedSvg.replace(nodePattern, (match: string) => {
-          // 检查这个节点组是否包含浅色背景的 rect
-          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
-          if (rectFillMatch) {
-            const fillColor = rectFillMatch[1].toLowerCase();
-            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
-              (fillColor.startsWith('#') && isLightColor(fillColor));
-            
-            if (isLightBg) {
-              console.log(`Fixing light-background node with fill: ${fillColor}`);
-              // 修改 foreignObject 内 HTML 元素的 style 属性
-              let fixedMatch = match.replace(
-                /style="([^"]*)"/gi,
-                (_styleMatch: string, styleContent: string) => {
-                  if (/color:/i.test(styleContent)) {
-                    return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
-                  }
-                  return `style="${styleContent} color: #1e293b;"`;
-                }
-              );
-              // 修改 text 元素的 fill 属性
-              fixedMatch = fixedMatch.replace(
-                /<text([^>]*)>/gi,
-                (_textMatch: string, textAttrs: string) => {
-                  if (/fill=/i.test(textAttrs)) {
-                    return `<text${textAttrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
-                  }
-                  return `<text${textAttrs} fill="#1e293b">`;
-                }
-              );
-              return fixedMatch;
-            }
-          }
-          return match;
-        });
-        
-        // 方法3：处理没有 class="node" 但有浅色背景的 g 元素
-        // 匹配带有 id="flowchart-xxx" 的 g 元素
-        const flowchartNodePattern = /<g[^>]*id="flowchart-[^"]*"[^>]*>([\s\S]*?)<\/g>/gi;
-        
-        processedSvg = processedSvg.replace(flowchartNodePattern, (match: string) => {
-          // 检查是否包含浅色背景的 rect
-          const rectFillMatch = match.match(/<rect[^>]*fill="([^"]*)"/i);
-          if (rectFillMatch) {
-            const fillColor = rectFillMatch[1].toLowerCase();
-            const isLightBg = lightBgColors.some(color => fillColor === color.toLowerCase()) ||
-              (fillColor.startsWith('#') && isLightColor(fillColor));
-            
-            if (isLightBg) {
-              console.log(`Fixing flowchart node with id and fill: ${fillColor}`);
-              let fixedMatch = match.replace(
-                /style="([^"]*)"/gi,
-                (_styleMatch: string, styleContent: string) => {
-                  if (/color:/i.test(styleContent)) {
-                    return `style="${styleContent.replace(/color:\s*[^;]+;?/gi, 'color: #1e293b;')}"`;
-                  }
-                  return `style="${styleContent} color: #1e293b;"`;
-                }
-              );
-              fixedMatch = fixedMatch.replace(
-                /<text([^>]*)>/gi,
-                (_textMatch: string, textAttrs: string) => {
-                  if (/fill=/i.test(textAttrs)) {
-                    return `<text${textAttrs.replace(/fill="[^"]*"/gi, 'fill="#1e293b"')}>`;
-                  }
-                  return `<text${textAttrs} fill="#1e293b">`;
-                }
-              );
-              return fixedMatch;
-            }
-          }
-          return match;
-        });
+        // 替换所有 text 元素的 fill 为黑色
+        processedSvg = processedSvg.replace(
+          /<text([^>]*)fill="[^"]*"([^>]*)>/gi,
+          '<text$1fill="#1e293b"$2>'
+        );
+        // 处理没有 fill 属性的 text 元素
+        processedSvg = processedSvg.replace(
+          /<text((?![^>]*fill=)[^>]*)>/gi,
+          '<text$1 fill="#1e293b">'
+        );
         
         console.log("Flowchart/graph node text color fixes applied");
       }
