@@ -702,16 +702,28 @@ export function MermaidRenderer({
     setIsDragging(false);
   }, []);
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    if (!isMouseDownRef.current || isStreaming) return;
+  // 使用 useEffect 添加非 passive 的 wheel 事件监听器
+  useEffect(() => {
+    const container = svgContainerRef.current;
+    if (!container || isStreaming) return;
     
-    e.preventDefault();
+    const handleWheel = (e: WheelEvent) => {
+      if (!isMouseDownRef.current) return;
+      
+      e.preventDefault();
+      e.stopPropagation();
+      
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
+      setScale(prev => Math.max(0.25, Math.min(4, prev * delta)));
+    };
     
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    const newScale = Math.max(0.25, Math.min(4, scale * delta));
+    // 添加非 passive 事件监听器
+    container.addEventListener('wheel', handleWheel, { passive: false });
     
-    setScale(newScale);
-  }, [scale, isStreaming]);
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, [isStreaming]);
 
   const zoomIn = useCallback(() => {
     setScale(prev => Math.min(4, prev * 1.2));
@@ -766,7 +778,6 @@ export function MermaidRenderer({
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
-          onWheel={handleWheel}
         >
           <div 
             className={`
